@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Zeit eintragen{% endblock %}
+
+{#
+  Kindermodus: Zeit eintragen ohne Uhr. Drei Schritte zum Antippen, dann ein
+  grosser Knopf. Uhr-Projekte werden als Tomate nachgetragen, reine
+  Journal-Projekte als Aktivitaet -- beides laesst den Garten wachsen.
+#}
+{% block content %}
+<div class="wrap kid-log">
+
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">Zeit eintragen</div>
+      <div class="cg page-title">Was hast du <em>gemacht?</em></div>
+    </div>
+  </div>
+  <div class="kid-log-intro">Ohne Uhr gemacht? Trag es hier ein – dein Garten wächst trotzdem! 🌱</div>
+
+  <div class="card kid-log-card">
+    <div class="kid-log-step"><span class="kid-log-num">1</span> Was hast du gemacht?</div>
+    <div class="kid-log-projects" id="log-projects">
+      {% for p in log_projects %}
+        <button type="button" class="kid-log-project" data-id="{{ p.id }}" data-timer="{{ 1 if p.use_timer else 0 }}">
+          {{ project_icon(p, 56) }}
+          <span>{{ p.label }}</span>
+        </button>
+      {% endfor %}
+      <a class="kid-log-project add" href="/pomodoro/projects">
+        <span class="kid-log-plus">+</span>
+        <span>Neues Projekt</span>
+      </a>
+    </div>
+
+    <div class="kid-log-step"><span class="kid-log-num">2</span> Wie lange?</div>
+    <div class="kid-log-chips" id="log-minutes">
+      {% for m in [10, 15, 20, 30, 45, 60] %}
+        <button type="button" class="kid-log-chip" data-min="{{ m }}">{{ m }} Min</button>
+      {% endfor %}
+    </div>
+
+    <div class="kid-log-step"><span class="kid-log-num">3</span> Wann?</div>
+    <div class="kid-log-chips" id="log-day">
+      <button type="button" class="kid-log-chip on" data-days="0">Heute</button>
+      <button type="button" class="kid-log-chip" data-days="1">Gestern</button>
+    </div>
+
+    <div class="kid-log-go">
+      <div class="kid-log-summary" id="log-summary">Tipp oben ein Projekt an.</div>
+      <button type="button" class="btn primary" id="log-save" disabled>Eintragen ✓</button>
+    </div>
+  </div>
+
+  <div class="card kid-log-card">
+    <div class="kid-log-step">Das hast du eingetragen</div>
+    {% if recent %}
+      <div class="kid-log-recent">
+        {% for r in recent %}
+          <div class="kid-log-row">
+            {% if r.view %}{{ project_icon(r.view, 40) }}{% else %}<span class="kid-log-dot">🍅</span>{% endif %}
+            <div class="kid-log-row-text">
+              <b>{{ r.label }}</b>
+              <span>{{ r.day }}{% if r.minutes %} · {{ r.minutes }} Min{% endif %}{% if r.tomato %} · 🍅{% endif %}</span>
+            </div>
+            {% if r.delete %}
+              <button type="button" class="kid-log-del" data-path="{{ r.delete }}" title="Wieder wegnehmen">✕</button>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="kid-log-empty">Noch nichts in den letzten Tagen.</div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/pomodoro_log_kid.js') }}"></script>
+{% endblock %}

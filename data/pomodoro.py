@@ -102,6 +102,9 @@ SETTING_SPEC = {
     # Deckkraft der Bloecke (.card) auf Journal, Statistik, Projekte und
     # Einstellungen -- weniger heisst: mehr Biotop scheint durch.
     "biotop_cards": {"default": 100, "min": 0, "max": 100},
+    # Kindermodus: hell, verspielt, wenige Zahlen, einfache Worte. Je Profil,
+    # damit ein Kinderprofil neben dem eigenen stehen kann.
+    "kid_mode": {"default": 0, "min": 0, "max": 1},
 }
 
 #: Je Profil: {(konto, profil): {key: value}}.
@@ -225,7 +228,9 @@ CREATE TABLE IF NOT EXISTS pomo_projects (
     chroma_scale   REAL NOT NULL DEFAULT 1.0,
     display_font   TEXT,
     stats_color    TEXT,
-    icon           TEXT
+    icon           TEXT,
+    icon_color     TEXT,
+    icon_bg        TEXT
 );
 
 CREATE TABLE IF NOT EXISTS pomo_sessions (
@@ -320,6 +325,10 @@ def _init_db():
             conn.execute("ALTER TABLE pomo_projects ADD COLUMN stats_color TEXT")
         if "icon" not in columns:
             conn.execute("ALTER TABLE pomo_projects ADD COLUMN icon TEXT")
+        # Eigene Farben fuer das Symbol (Symbol und Kachel), sonst die Palette.
+        for col in ("icon_color", "icon_bg"):
+            if col not in columns:
+                conn.execute("ALTER TABLE pomo_projects ADD COLUMN %s TEXT" % col)
         if not conn.execute("SELECT 1 FROM pomo_presets").fetchone():
             conn.execute(
                 "INSERT INTO pomo_presets (label, work_min, short_break_min,"
@@ -688,7 +697,7 @@ def update_project(project_id, fields):
     allowed = ("label", "color", "archived", "is_default", "image_path",
                "image_hash", "seeds_json", "palette_json", "palette_locked",
                "hue_shift", "chroma_scale", "display_font", "stats_color",
-               "icon", "use_timer", "use_journal")
+               "icon", "icon_color", "icon_bg", "use_timer", "use_journal")
     sets, values = [], []
     for key, value in fields.items():
         if key in allowed:

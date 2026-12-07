@@ -2,16 +2,17 @@
 {% block title %}Timer{% endblock %}
 
 {% block content %}
+{% set kid = settings.kid_mode == 1 %}
 <div class="stage">
 
   <!-- Timer -->
   <div class="timer-pane">
     <div class="eyebrow" id="phase-line">BEREIT</div>
-    <div class="cg headline" id="headline">Tiefe <em>Konzentration</em></div>
+    <div class="cg headline" id="headline">{% if kid %}Bereit? <em>Los geht's!</em>{% else %}Tiefe <em>Konzentration</em>{% endif %}</div>
 
     <div class="ring-row">
       <div class="ring">
-        <svg width="340" height="340" viewBox="0 0 340 340" aria-hidden="true">
+        <svg width="340" height="340" viewBox="0 0 340 340" aria-hidden="true" class="ring-svg">
           <defs>
             <linearGradient id="arc" x1="0" y1="1" x2="1" y2="0">
               <stop offset="0%" stop-color="var(--pomo-a4)"></stop>
@@ -19,15 +20,15 @@
               <stop offset="100%" stop-color="var(--pomo-a2)"></stop>
             </linearGradient>
           </defs>
-          <circle cx="170" cy="170" r="163" fill="none" stroke="var(--pomo-line)"
+          <circle class="ring-deco" cx="170" cy="170" r="163" fill="none" stroke="var(--pomo-line)"
                   stroke-width="1" stroke-dasharray="2 7"></circle>
-          <circle cx="170" cy="170" r="150" fill="none" stroke="var(--pomo-line)"
+          <circle class="ring-track" cx="170" cy="170" r="150" fill="none" stroke="var(--pomo-line)"
                   stroke-width="10"></circle>
           {# Der Bogen zeigt die Restzeit: voll am Anfang, leer am Ende. #}
           <circle id="arc-path" cx="170" cy="170" r="150" fill="none" stroke="url(#arc)"
                   stroke-width="10" stroke-linecap="round" stroke-dasharray="942.5"
                   stroke-dashoffset="942.5" transform="rotate(-90 170 170)"></circle>
-          <circle cx="170" cy="170" r="137" fill="none" stroke="var(--pomo-a3)"
+          <circle class="ring-deco" cx="170" cy="170" r="137" fill="none" stroke="var(--pomo-a3)"
                   stroke-width="1.5" stroke-dasharray="118 640" opacity=".5"
                   transform="rotate(-64 170 170)"></circle>
           <circle id="arc-knob" cx="170" cy="20" r="6" fill="var(--pomo-a2)"></circle>
@@ -53,11 +54,11 @@
       </div>
 
       <div class="meta">
-        <div>
+        <div {{ 'hidden' if kid }}>
           <div class="label" id="ends-label">ENDE</div>
           <div class="cg meta-value" id="ends-at">--:--</div>
         </div>
-        <div>
+        <div {{ 'hidden' if kid }}>
           <div class="label" style="display: flex; align-items: baseline; gap: 10px;">
             PRESET
             <a href="/pomodoro/settings" class="textbtn" style="letter-spacing: .12em;">ÄNDERN</a>
@@ -72,24 +73,33 @@
           </select>
         </div>
         <div>
+          {% if kid %}
+          <div class="label">Deine Tomaten heute</div>
+          {% else %}
           <div class="label" style="display: flex; align-items: baseline; gap: 10px;">
             TAGESZIEL
             <a href="/pomodoro/settings" class="textbtn" style="letter-spacing: .12em;">ÄNDERN</a>
           </div>
+          {% endif %}
           <div class="goal-dots" id="goal-dots">
             {% for i in range(summary.goal) %}
               <div class="{{ 'on' if i < summary.pomodoros_today }}"></div>
             {% endfor %}
           </div>
           <div class="label" style="margin-top: 9px;">
-            <span id="goal-done">{{ summary.pomodoros_today }}</span> VON {{ summary.goal }}
+            {% if kid %}
+              <span id="goal-done">{{ summary.pomodoros_today }}</span> von {{ summary.goal }} geschafft
+              {%- if summary.pomodoros_today >= summary.goal %} 🎉{% endif %}
+            {% else %}
+              <span id="goal-done">{{ summary.pomodoros_today }}</span> VON {{ summary.goal }}
+            {% endif %}
           </div>
         </div>
       </div>
     </div>
 
     <div class="controls" id="controls">
-      <button class="btn primary" data-act="start">POMODORO STARTEN</button>
+      <button class="btn primary" data-act="start">{{ "Los geht's!" if kid else 'POMODORO STARTEN' }}</button>
       <button class="btn ghost" data-act="interrupt" hidden>STÖRUNG</button>
       <button class="btn quiet" data-act="abort" hidden>VERWERFEN</button>
     </div>
@@ -97,7 +107,10 @@
     <div class="quote-row">
       <div class="dash"></div>
       <div class="hand" id="quote">
-        {% if summary.pomodoros_today %}
+        {% if kid %}
+          {% if summary.pomodoros_today %}Super, schon {{ summary.pomodoros_today }} Tomate{{ 'n' if summary.pomodoros_today != 1 }} heute!
+          {% else %}Deine erste Tomate wartet auf dich.{% endif %}
+        {% elif summary.pomodoros_today %}
           {{ summary.pomodoros_today }} Stück heute — weiter so.
         {% else %}
           Noch nichts heute. Fang klein an.
@@ -109,7 +122,7 @@
   <!-- Projekt und Zahlen -->
   <div class="stats-pane">
     <div>
-      <div class="hand" style="font-size: 21px; color: var(--pomo-a3);">Woran arbeitest du?</div>
+      <div class="hand" style="font-size: 21px; color: var(--pomo-a3);">{{ 'Was machst du gerade?' if kid else 'Woran arbeitest du?' }}</div>
       <div class="project-pick">
         {{ project_icon(project, 44) }}
         <select class="project-select cg" id="project">
@@ -119,7 +132,7 @@
         </select>
       </div>
 
-      {% if palette %}
+      {% if palette and not kid %}
         <div class="pal-strip">
           {% for role in ['bg', 'surface', 'a4', 'a1', 'a2', 'a3', 'warn'] %}
             <div style="background: {{ palette[role] }}"></div>
@@ -127,13 +140,25 @@
         </div>
       {% endif %}
 
-      <div style="display: flex; gap: 18px; margin-top: 12px;">
+      {% if kid %}
+      {% if projects | length < 2 %}
+      <div class="kid-hint">Noch keine eigenen Projekte. Leg eins an, zum Beispiel „Hausaufgaben“ oder „Lesen“!</div>
+      {% endif %}
+      <button class="btn small kid-new" id="kid-new-project" type="button">+ Neues Projekt</button>
+      {% endif %}
+      <div style="display: flex; gap: 18px; margin-top: 12px;" {{ 'hidden' if kid }}>
         <a class="textbtn" href="/pomodoro/projects">BILD &amp; FARBEN</a>
         <button class="textbtn alt" id="new-project">NEU</button>
         <a class="textbtn danger" href="/pomodoro/projects">VERWALTEN</a>
       </div>
     </div>
 
+    {% if kid %}
+    <a class="kid-garden" href="/pomodoro/biotop">
+      <span class="kid-garden-icon" aria-hidden="true">🌱</span>
+      <span>Jede Tomate lässt deinen Garten wachsen. <b>Schau mal rein!</b></span>
+    </a>
+    {% else %}
     <div class="rule"></div>
 
     <div class="kpis">
@@ -218,6 +243,7 @@
       <div class="label">DIE LETZTEN MONATE</div>
       <div style="margin-top: 12px;">{{ calendar_svg | safe }}</div>
     </div>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

@@ -459,15 +459,115 @@ function stageOf(age) {
 }
 /* Tag (relativ zur Ankunft), an dem Stufe k beginnt. */
 function stageStart(k) { let acc = 0; for (let i = 0; i < k; i++) acc += STAGES[i].days; return acc; }
-/* Bezeichnung einer Stufe fuer ein Tier, z.B. "Igel (Ei)". */
+/* Wie jede Art wirklich aufwaechst: vier Stufen (Zeitplan aus STAGES, im
+ * Biotop viel schneller als in echt), je mit Name und einem Satz fuer Kinder,
+ * dazu Tiergruppe und ein Fakt. Saeugetiere kommen lebend zur Welt, Insekten
+ * gehen ueber Larve und Puppe, der Frosch ueber die Kaulquappe.
+ * say: was im Bild steht, wenn ein Tier diese Stufe erreicht.
+ * still: Stufen, in denen es sich nicht bewegt. flyFrom: ab welcher Stufe
+ * es fliegt (sonst ab 2). */
+const GROUP = {
+  saeuger: { name: 'Säugetier', txt: 'Die Babys kommen lebend auf die Welt und trinken Milch bei ihrer Mama.' },
+  vogel: { name: 'Vogel', txt: 'Vögel legen Eier. Die Eltern brüten sie warm und füttern die Küken.' },
+  insekt: { name: 'Insekt', txt: 'Insekten haben sechs Beine. Aus dem Ei kommt erst eine Larve, dann wird eine Puppe daraus.' },
+  amphib: { name: 'Lurch', txt: 'Lurche leben erst im Wasser und später auch an Land.' },
+  weichtier: { name: 'Weichtier', txt: 'Schnecken haben keine Knochen. Ihr Haus tragen sie immer mit sich.' }
+};
+const st4 = (a, b, c, d) => [a, b, c, d].map(([name, txt, say]) => ({ name, txt, say }));
+const LIFE = {
+  biene: { group: 'insekt', still: [0, 1, 2], flyFrom: 3, stages: st4(
+    ['Ei', 'Die Bienenkönigin legt in jede Wabe ein winziges Ei.'],
+    ['Larve', 'Eine kleine weiße Made. Die Arbeiterinnen füttern sie viele Male am Tag.', 'Geschlüpft'],
+    ['Puppe', 'Die Wabe ist mit Wachs zugedeckelt. Drinnen verwandelt sich die Larve in eine Biene.', 'Verpuppt'],
+    ['Biene', 'Fertig! Sie fliegt von Blüte zu Blüte und sammelt Nektar und Pollen.', 'Ausgeflogen']),
+    fact: 'Eine Biene besucht an einem einzigen Tag Hunderte von Blüten.' },
+  schmetterling: { group: 'insekt', still: [0, 2], flyFrom: 3, stages: st4(
+    ['Ei', 'Der Schmetterling klebt seine Eier unter ein Blatt.'],
+    ['Raupe', 'Die Raupe frisst und frisst und wird immer dicker.', 'Geschlüpft'],
+    ['Puppe', 'Die Raupe hängt sich auf und wird zur Puppe. Drinnen wird sie zum Schmetterling.', 'Verpuppt'],
+    ['Schmetterling', 'Die Puppe ist aufgeplatzt: Ein Schmetterling ist herausgekommen!', 'Ausgeschlüpft']),
+    fact: 'Schmetterlinge schmecken mit ihren Füßen.' },
+  igel: { group: 'saeuger', stages: st4(
+    ['Neugeboren', 'Das Igelbaby liegt im Nest aus Laub. Seine Stacheln sind noch weiß und ganz weich.'],
+    ['Igelbaby', 'Die Augen sind offen, die Stacheln werden fest. Jetzt geht es mit Mama auf Futtersuche.', 'Raus aus dem Nest'],
+    ['Jungigel', 'Der junge Igel sucht allein nach Käfern und Würmern.', 'Gewachsen'],
+    ['Igel', 'Ein großer Igel. Im Winter hält er Winterschlaf.', 'Ausgewachsen']),
+    fact: 'Ein Igel hat ungefähr 6.000 bis 8.000 Stacheln.' },
+  hase: { group: 'saeuger', stages: st4(
+    ['Neugeboren', 'Das Häschen kommt mit Fell und offenen Augen auf die Welt. Es liegt gut versteckt in einer Mulde im Gras.'],
+    ['Häschen', 'Mama Hase kommt nur ein- oder zweimal am Tag zum Säugen. Sonst wartet das Häschen ganz still.', 'Raus aus der Mulde'],
+    ['Junghase', 'Der junge Hase frisst schon Gras und Kräuter.', 'Gewachsen'],
+    ['Hase', 'Ein großer Feldhase. Mit seinen langen Beinen ist er sehr schnell.', 'Ausgewachsen']),
+    fact: 'Hasenbabys kommen mit Fell und offenen Augen zur Welt. Kaninchenbabys sind nackt und blind.' },
+  schnecke: { group: 'weichtier', stages: st4(
+    ['Ei', 'Die Schnecke legt kleine, runde Eier in die feuchte Erde.'],
+    ['Schneckenbaby', 'Die kleine Schnecke hat schon ein Haus, aber es ist noch ganz dünn.', 'Geschlüpft'],
+    ['Jungschnecke', 'Das Haus wächst mit: Es bekommt immer mehr Windungen.', 'Gewachsen'],
+    ['Schnecke', 'Eine große Schnecke mit festem Haus.', 'Ausgewachsen']),
+    fact: 'Schnecken tragen ihr Haus immer mit sich. Es wächst mit ihnen mit.' },
+  rotkehlchen: { group: 'vogel', stages: st4(
+    ['Ei', 'Die Eier liegen warm im Nest. Mama Rotkehlchen brütet sie aus.'],
+    ['Küken', 'Das Küken sperrt den Schnabel weit auf, damit die Eltern es füttern.', 'Geschlüpft'],
+    ['Jungvogel', 'Der Jungvogel kann fliegen. Seine Brust ist noch braun gesprenkelt, nicht rot.', 'Flügge'],
+    ['Rotkehlchen', 'Jetzt hat es die orangerote Brust.', 'Ausgewachsen']),
+    fact: 'Junge Rotkehlchen haben noch keine rote Brust. Die wächst erst später.' },
+  frosch: { group: 'amphib', still: [0], stages: st4(
+    ['Laich', 'Froschlaich: viele Eier in Glibber, im Wasser.'],
+    ['Kaulquappe', 'Die Kaulquappe schwimmt mit ihrem Schwanz und atmet unter Wasser wie ein Fisch.', 'Geschlüpft'],
+    ['Jungfrosch', 'Beine sind gewachsen, der Schwanz ist weg. Der kleine Frosch hüpft an Land.', 'An Land'],
+    ['Frosch', 'Ein großer Frosch. Er fängt Fliegen mit seiner langen Zunge.', 'Ausgewachsen']),
+    fact: 'Kaulquappen atmen mit Kiemen, so wie Fische.' },
+  eichhoernchen: { group: 'saeuger', stages: st4(
+    ['Neugeboren', 'Die Babys sind nackt und blind. Sie liegen im Kobel, einem runden Nest aus Zweigen.'],
+    ['Eichhörnchenbaby', 'Fell ist gewachsen und die Augen sind offen. Es klettert zum ersten Mal aus dem Kobel.', 'Raus aus dem Kobel'],
+    ['Jungtier', 'Das junge Eichhörnchen klettert und springt schon wie die Großen.', 'Gewachsen'],
+    ['Eichhörnchen', 'Ein großes Eichhörnchen mit buschigem Schwanz.', 'Ausgewachsen']),
+    fact: 'Eichhörnchen verstecken im Herbst Nüsse. Was sie nicht wiederfinden, wächst zu neuen Bäumen.' },
+  specht: { group: 'vogel', stages: st4(
+    ['Ei', 'Die Eier liegen in einer Höhle, die die Eltern in den Baum gehackt haben.'],
+    ['Küken', 'Die Küken rufen laut in der Baumhöhle, wenn sie Hunger haben.', 'Geschlüpft'],
+    ['Jungspecht', 'Der junge Specht verlässt die Höhle und lernt fliegen.', 'Flügge'],
+    ['Specht', 'Ein großer Buntspecht mit roter Kappe.', 'Ausgewachsen']),
+    fact: 'Ein Specht kann bis zu 20 Mal in der Sekunde gegen den Baum klopfen.' },
+  eule: { group: 'vogel', stages: st4(
+    ['Ei', 'Die Eule brütet ihre runden, weißen Eier in einem alten Nest hoch im Baum.'],
+    ['Küken', 'Das Eulenküken ist weiß und flauschig wie ein Wattebausch.', 'Geschlüpft'],
+    ['Ästling', 'Der Ästling klettert schon auf die Äste, bevor er richtig fliegen kann.', 'Flügge'],
+    ['Eule', 'Eine große Eule. Sie jagt nachts und fliegt ganz leise.', 'Ausgewachsen']),
+    fact: 'Eulen können ihren Kopf so weit drehen, dass sie fast nach hinten schauen.' },
+  reh: { group: 'saeuger', stages: st4(
+    ['Neugeboren', 'Das Kitz liegt ganz still versteckt im Gras. Mama Reh ist in der Nähe.'],
+    ['Kitz', 'Das Kitz hat weiße Punkte im Fell und läuft der Mama hinterher.', 'Aufgestanden'],
+    ['Jungreh', 'Die Punkte sind verschwunden. Das junge Reh frisst Blätter und Kräuter.', 'Gewachsen'],
+    ['Reh', 'Ein großes Reh. Es kann sehr gut hören und riechen.', 'Ausgewachsen']),
+    fact: 'Die weißen Punkte sehen im Gras aus wie Sonnenflecken. So findet keiner das Kitz.' },
+  wildschwein: { group: 'saeuger', stages: st4(
+    ['Neugeboren', 'Die Frischlinge liegen in einem Nest aus Gras und Zweigen.'],
+    ['Frischling', 'Frischlinge haben helle Streifen und wühlen schon mit der Rüsselnase.', 'Raus aus dem Nest'],
+    ['Überläufer', 'So heißt ein junges Wildschwein. Die Streifen sind weg.', 'Gewachsen'],
+    ['Wildschwein', 'Ein großes Wildschwein. Es sucht mit der Nase nach Eicheln und Pilzen.', 'Ausgewachsen']),
+    fact: 'Ein Wildschwein riecht Futter sogar unter der Erde und gräbt es mit der Nase aus.' },
+  fuchs: { group: 'saeuger', stages: st4(
+    ['Neugeboren', 'Die Welpen sind blind und dunkelgrau. Sie liegen sicher im Fuchsbau unter der Erde.'],
+    ['Welpe', 'Der Welpe spielt vor dem Bau. Sein Fell wird langsam rot.', 'Raus aus dem Bau'],
+    ['Jungfuchs', 'Der junge Fuchs lernt, Mäuse zu fangen.', 'Gewachsen'],
+    ['Fuchs', 'Ein großer Fuchs mit buschigem Schwanz.', 'Ausgewachsen']),
+    fact: 'Ein Fuchs hört, wie eine Maus unter dem Schnee raschelt.' }
+};
+const lifeOf = sp => LIFE[sp] || { group: 'saeuger', stages: STAGES.map(x => ({ name: x.name, txt: '' })) };
+const stillAt = (sp, st) => (lifeOf(sp).still || [0]).includes(st);
+const flyFrom = sp => lifeOf(sp).flyFrom || 2;
+/* Bezeichnung einer Stufe fuer ein Tier, z.B. "Igel (Neugeboren)". */
 function stageName(sp, name, st) {
   if (st === 3) return name;
-  return name + ' (' + (st === 1 && sp === 'schmetterling' ? 'Raupe' : STAGES[st].name) + ')';
+  return name + ' (' + lifeOf(sp).stages[st].name + ')';
 }
 
 // Ei, unten breiter als oben, Fuss bei (0,0) nach translate. pat zeichnet
 // ein Muster ins Ei (geclippt), rx/ry halbe Breite/Hoehe.
 function eggShape(c, rx, ry, col, pat) {
+  // Wie el(): nie negative Radien, sonst wirft ellipse() und der Frame bricht ab.
+  rx = Math.max(.1, rx); ry = Math.max(.1, ry);
   const rb = ry * .85, rt = ry * 1.15;
   c.beginPath(); c.ellipse(0, -rb, rx, rt, 0, Math.PI, TAU); c.ellipse(0, -rb, rx, rb, 0, 0, Math.PI); c.closePath();
   c.fillStyle = col; c.fill();
@@ -504,24 +604,6 @@ schmetterling(c, x, y, s, a, t, e) {
     c.restore();
   });
 },
-igel(c, x, y, s, a, t) {
-  egg(c, x, y, s, a, t, 3.8, 4.8, '#a8865e', c2 => {
-    for (let r = 0; r < 5; r++) for (let i = 0; i < 4; i++) {
-      const px = (-3 + i * 2 + (r % 2)) * s, py = (-1.4 - r * 1.8) * s;
-      c2.fillStyle = '#5a3e26'; c2.beginPath(); c2.moveTo(px - .5 * s, py); c2.lineTo(px, py - 1.3 * s); c2.lineTo(px + .5 * s, py); c2.fill();
-    }
-  });
-},
-hase(c, x, y, s, a, t) {
-  // Wie ein Osterei
-  egg(c, x, y, s, a, t, 3.8, 4.8, '#f4c9d6', c2 => {
-    c2.fillStyle = '#fff1b0'; c2.fillRect(-5 * s, -5.6 * s, 10 * s, 2.2 * s);
-    c2.strokeStyle = '#8fc4e8'; c2.lineWidth = .8 * s; c2.beginPath();
-    for (let i = 0; i <= 10; i++) c2.lineTo((-5 + i) * s, (i % 2 ? -5.8 : -3.4) * s);
-    c2.stroke();
-    dots(c2, '#b9a4f2', [[-1.6, -1.6], [1.6, -1.6], [0, -7.4], [-2, -7.8], [2, -7.8]], .55 * s);
-  });
-},
 schnecke(c, x, y, s) {
   // Ein Haeufchen Perleier
   c.fillStyle = 'rgba(30,40,15,.2)'; el(c, x, y, 6 * s, 2 * s, 0);
@@ -553,16 +635,6 @@ frosch(c, x, y, s, a, t) {
     c.fillStyle = 'rgba(255,255,255,.7)'; el(c, px - .6 * s, py - .6 * s, .35 * s, .35 * s, 0);
   });
 },
-eichhoernchen(c, x, y, s, a, t) {
-  // Rotbraun mit Eichelhuetchen
-  egg(c, x, y, s, a, t, 3.6, 4.6, '#c4652f', c2 => { c2.fillStyle = '#f0d9b5'; el(c2, 0, -2.4 * s, 2.2 * s, 1.8 * s, 0); });
-  const k = Math.sin(t * .8 + a.ph), rot = k > .9 ? Math.sin(t * 26) * .13 : 0;
-  c.save(); c.translate(x, y); c.rotate(rot);
-  c.fillStyle = '#7a5230'; c.beginPath(); c.ellipse(0, -8 * s, 2.8 * s, 2 * s, 0, Math.PI, TAU); c.fill();
-  c.strokeStyle = '#5a3a20'; c.lineWidth = .4 * s; for (let i = -2; i <= 2; i++) line(c, i * s, -8 * s, i * .8 * s, -9.6 * s);
-  c.strokeStyle = '#5a3a20'; c.lineWidth = .7 * s; line(c, 0, -10 * s, .6 * s, -11.4 * s);
-  c.restore();
-},
 specht(c, x, y, s, a, t) {
   // Weisses Ei mit schwarzer Kappe und rotem Fleck
   egg(c, x, y, s, a, t, 3.4, 4.4, '#f6f3ea', c2 => {
@@ -577,24 +649,6 @@ eule(c, x, y, s, a, t) {
   c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = '#7a5a3a';
   c.beginPath(); c.moveTo(-2.4 * s, -8 * s); c.lineTo(-2.6 * s, -10 * s); c.lineTo(-1 * s, -8.4 * s); c.moveTo(2.4 * s, -8 * s); c.lineTo(2.6 * s, -10 * s); c.lineTo(1 * s, -8.4 * s); c.fill();
   c.restore();
-},
-reh(c, x, y, s, a, t) {
-  // Braun mit weissen Kitzflecken
-  egg(c, x, y, s, a, t, 4.2, 5.4, '#b07a45', c2 => dots(c2, '#f3ead8', [[-2, -2.4], [1, -1.8], [2.6, -3.6], [-.6, -4.4], [-2.8, -5.6], [1.6, -6.2], [-.4, -8], [2.4, -8.4], [-2.2, -8.8]], .6 * s));
-},
-wildschwein(c, x, y, s, a, t) {
-  // Laengsstreifen wie beim Frischling
-  egg(c, x, y, s, a, t, 4.2, 5.4, '#6b5340', c2 => {
-    c2.strokeStyle = '#b89a72'; c2.lineWidth = .8 * s;
-    for (let i = -3; i <= 3; i += 1.5) { c2.beginPath(); c2.moveTo(i * s, 0); c2.quadraticCurveTo(i * 1.25 * s, -6 * s, i * .5 * s, -12.4 * s); c2.stroke(); }
-  });
-},
-fuchs(c, x, y, s, a, t) {
-  // Orange mit weisser Spitze wie die Schwanzspitze
-  egg(c, x, y, s, a, t, 4, 5.2, '#d96b28', c2 => {
-    c2.fillStyle = '#f3ead8'; el(c2, 0, -10.4 * s, 4.6 * s, 2.4 * s, 0);
-    c2.fillStyle = '#7a3a1a'; el(c2, 0, .6 * s, 5 * s, 1.6 * s, 0);
-  });
 }};
 
 // Grosses Babyauge mit Glanzpunkt
@@ -607,19 +661,6 @@ function babyStart(c, x, y, s, a, t, hop, sp) {
 }
 
 const BABY = {
-biene(c, x, y, s, a, t) {
-  babyStart(c, x, y, s, a, t, 1, 14);
-  const f = Math.abs(Math.sin(t * 30 + a.ph));
-  c.fillStyle = 'rgba(255,255,255,.8)'; el(c, -2.6 * s, -6.4 * s, 1.8 * s, (.8 + .6 * f) * s, -.5);
-  c.fillStyle = '#f2c12e'; el(c, -2.4 * s, -2.8 * s, 3.4 * s, 2.6 * s, 0);
-  c.fillStyle = '#2b2b2b'; el(c, -3 * s, -2.8 * s, .8 * s, 2.4 * s, 0); el(c, -5.4 * s, -2.8 * s, .6 * s, .8 * s, 0);
-  c.fillStyle = '#f5cd45'; el(c, 2.4 * s, -5 * s, 3.8 * s, 3.6 * s, 0);
-  c.strokeStyle = '#2b2b2b'; c.lineWidth = .5 * s; line(c, 2 * s, -8.2 * s, 1.4 * s, -10.4 * s); line(c, 3.4 * s, -8.2 * s, 4.6 * s, -10.2 * s);
-  dots(c, '#2b2b2b', [[1.4, -10.5], [4.7, -10.3]], .6 * s);
-  eye(c, 3.8 * s, -5.6 * s, 1.1 * s);
-  c.fillStyle = 'rgba(230,120,100,.5)'; el(c, 5 * s, -3.8 * s, .8 * s, .5 * s, 0);
-  c.restore();
-},
 schmetterling(c, x, y, s, a, t) {
   // Raupe: kleine Segmente, grosser Kopf
   babyStart(c, x, y, s, a, t, 0);
@@ -791,11 +832,162 @@ fuchs(c, x, y, s, a, t) {
 /* Eier und Babys kleiner Tiere schrumpfen mit, damit sie im Bild nicht
  * groesser als die Eltern sind (Icons zeichnen sie ohne). */
 const SMALL = { biene: .55, schmetterling: .6, rotkehlchen: .7, frosch: .75, specht: .75, schnecke: .8, eule: .8, igel: .8, hase: .8, eichhoernchen: .8 };
-/* Ein Tier in seiner Stufe zeichnen (a.stage, siehe STAGES). */
+/* ------------------------------------------------------------ Neugeborene, Larven, Puppen */
+
+/* Ein schlafendes, eingerolltes Saeugetierbaby, Fuss bei (bx, by). o: body,
+ * head, spots, stripes, spines (weiche weisse Stacheln), ear (round, long,
+ * pointy), open (Augen offen, z.B. Hasen und Kitze). br: Atmen 0..1. */
+function sleeper(c, bx, by, s, o, br) {
+  const w = 3.6 * s * (1 + .04 * br), h = 2.3 * s * (1 + .07 * br);
+  c.fillStyle = o.body; el(c, bx, by - h, w, h, 0);
+  if (o.spines) {
+    c.fillStyle = '#fbf5ee';
+    for (let i = -3; i <= 2; i++) { const px = bx + i * 1.1 * s, py = by - h - Math.cos(i * .45) * h * .85; c.beginPath(); c.moveTo(px - .45 * s, py + .5 * s); c.lineTo(px - .2 * s, py - .9 * s); c.lineTo(px + .45 * s, py + .4 * s); c.fill(); }
+  }
+  if (o.spots) dots(c, o.spots, [[-1.8, -2.8], [-.2, -3.6], [1.2, -2.6], [-2.6, -1.6], [.4, -1.8]].map(([dx, dy]) => [bx + dx * s, by + dy * s]), .42 * s);
+  if (o.stripes) {
+    c.strokeStyle = o.stripes; c.lineWidth = .45 * s;
+    [-.9, -.45, 0].forEach(f => { c.beginPath(); c.moveTo(bx - w * .8, by - h + f * h * 1.6); c.quadraticCurveTo(bx, by - h + (f - .4) * h * 1.6, bx + w * .7, by - h + f * h * 1.6); c.stroke(); });
+  }
+  const hx = bx + 3 * s, hy = by - 1.9 * s;
+  c.fillStyle = o.head || o.body;
+  if (o.ear === 'long') { el(c, hx - 2.2 * s, hy - 1 * s, 2.8 * s, .9 * s, -.25); }
+  if (o.ear === 'pointy') { c.beginPath(); c.moveTo(hx - 1.2 * s, hy - 1.2 * s); c.lineTo(hx - .6 * s, hy - 3 * s); c.lineTo(hx + .4 * s, hy - 1.4 * s); c.fill(); }
+  el(c, hx, hy, 2.1 * s, 1.8 * s, 0);
+  if (o.ear === 'round') { el(c, hx - .8 * s, hy - 1.7 * s, .7 * s, .6 * s, 0); }
+  if (o.snout) { c.fillStyle = o.snout; el(c, hx + 1.9 * s, hy + .3 * s, .9 * s, .8 * s, 0); }
+  if (o.open) eye(c, hx + .5 * s, hy - .4 * s, .55 * s);
+  else { c.strokeStyle = '#2a1a10'; c.lineWidth = .4 * s; c.beginPath(); c.arc(hx + .5 * s, hy - .6 * s, .55 * s, .3, Math.PI - .3); c.stroke(); }
+  c.fillStyle = '#2a1a10'; el(c, hx + 2.1 * s, hy + .1 * s, .35 * s, .3 * s, 0);
+}
+const breath = (a, t) => (Math.sin(t * 2.2 + a.ph) + 1) / 2;
+// Mulde aus Gras oder Stroh: hinten der Boden, vorn ein paar Halme.
+function grassBed(c, x, y, s, col) { c.fillStyle = 'rgba(30,40,15,.2)'; el(c, x, y + .4 * s, 8.4 * s, 2.6 * s, 0); c.fillStyle = col; el(c, x, y - .6 * s, 7.4 * s, 2.4 * s, 0); }
+function grassFront(c, x, y, s, col, k = 1) {
+  c.strokeStyle = col; c.lineWidth = .6 * s;
+  for (let i = 0; i < 9; i++) { const px = x + (-7 + i * 1.75) * s; c.beginPath(); c.moveTo(px, y + .6 * s); c.quadraticCurveTo(px + (i % 2 ? 1 : -1) * s, y - 2 * k * s, px + (i % 2 ? 1.6 : -1.2) * s, y - (2.6 + i % 3) * k * s); c.stroke(); }
+}
+/* Stufe 0 der Saeugetiere: neugeboren, im Nest, Bau oder Gras -- nie im Ei. */
+const NEWBORN = {
+igel(c, x, y, s, a, t) {
+  // Nest aus Laub, darin ein rosa Igelbaby mit weichen weissen Stacheln
+  c.fillStyle = 'rgba(30,40,15,.22)'; el(c, x, y + .4 * s, 8 * s, 2.6 * s, 0);
+  c.fillStyle = '#7a5a34'; el(c, x, y - .8 * s, 7 * s, 2.6 * s, 0);
+  sleeper(c, x - .6 * s, y - .8 * s, s * .9, { body: '#f2c4b0', head: '#f4cdb9', spines: true, ear: 'round' }, breath(a, t));
+  ['#c4762e', '#a8521e', '#d99a3a', '#8a5a2a', '#c4762e', '#b8652a'].forEach((col, i) => { c.fillStyle = col; el(c, x + (-6 + i * 2.4) * s, y - (.4 + (i % 2) * .5) * s, 1.7 * s, .8 * s, (i - 2.5) * .35); });
+},
+hase(c, x, y, s, a, t) {
+  // Mulde im Gras: Haeschen mit Fell und offenen Augen
+  grassBed(c, x, y, s, '#b9a46a');
+  sleeper(c, x - .4 * s, y - .6 * s, s, { body: '#a8845e', head: '#b08c66', ear: 'long', open: true }, breath(a, t) * .4);
+  grassFront(c, x, y, s, '#7c9a3e', .5);
+},
+eichhoernchen(c, x, y, s, a, t) {
+  // Kobel: eine Kugel aus Zweigen, im Eingang ein nacktes, blindes Baby
+  c.fillStyle = 'rgba(30,40,15,.22)'; el(c, x, y + .4 * s, 7 * s, 2.2 * s, 0);
+  c.fillStyle = '#6e5232'; el(c, x, y - 5.6 * s, 6.4 * s, 5.6 * s, 0);
+  c.strokeStyle = '#4e3a22'; c.lineWidth = .5 * s;
+  for (let i = 0; i < 9; i++) { const g = i * .7; line(c, x + Math.cos(g) * 5 * s, y - 5.6 * s + Math.sin(g) * 4.4 * s, x + Math.cos(g + 2.2) * 4 * s, y - 5.6 * s + Math.sin(g + 2.2) * 3.6 * s); }
+  c.fillStyle = '#5b8a3a'; el(c, x - 4 * s, y - 9.6 * s, 2 * s, .9 * s, -.5); el(c, x + 3.6 * s, y - 10 * s, 1.8 * s, .8 * s, .6);
+  c.fillStyle = '#2a1e12'; el(c, x + 1.4 * s, y - 4.6 * s, 2.6 * s, 2.2 * s, 0);
+  const b = breath(a, t);
+  c.fillStyle = '#f2b8a8'; el(c, x + 1.6 * s, y - 4 * s, 1.5 * s, (1.2 + .08 * b) * s, 0);
+  c.strokeStyle = '#7a4a3a'; c.lineWidth = .35 * s; c.beginPath(); c.arc(x + 1.9 * s, y - 4.3 * s, .4 * s, .3, Math.PI - .3); c.stroke();
+},
+reh(c, x, y, s, a, t) {
+  // Das Kitz liegt still im hohen Gras, gefleckt, Augen offen
+  grassBed(c, x, y, s, '#8aa24a');
+  sleeper(c, x - .4 * s, y - .6 * s, s * 1.05, { body: '#b07a45', head: '#b8824c', spots: '#f6eedc', ear: 'pointy', open: true }, breath(a, t) * .5);
+  grassFront(c, x, y, s, '#5f8a30', .6);
+},
+wildschwein(c, x, y, s, a, t) {
+  // Wurfkessel aus Gras und Zweigen, zwei gestreifte Frischlinge
+  grassBed(c, x, y, s, '#d6c48a');
+  c.strokeStyle = '#6a5030'; c.lineWidth = .5 * s; line(c, x - 7 * s, y - 1.4 * s, x - 2 * s, y - 2.4 * s); line(c, x + 2 * s, y - 2.2 * s, x + 7 * s, y - 1 * s);
+  const b = breath(a, t), o = { body: '#8a6a4e', head: '#7a5a44', stripes: '#d2b48a', ear: 'round', snout: '#c79a83', open: true };
+  sleeper(c, x - 2.8 * s, y - .4 * s, s * .9, o, b);
+  sleeper(c, x + 2.6 * s, y - .8 * s, s * .9, o, 1 - b);
+  grassFront(c, x, y, s, '#7c8a3e', .5);
+},
+fuchs(c, x, y, s, a, t) {
+  // Fuchsbau: Erdhuegel mit Eingang, darin ein blinder, dunkelgrauer Welpe
+  c.fillStyle = 'rgba(30,40,15,.22)'; el(c, x, y + .4 * s, 9 * s, 2.6 * s, 0);
+  c.fillStyle = '#8a6a44'; c.beginPath(); c.ellipse(x, y, 9 * s, 6.4 * s, 0, Math.PI, TAU); c.fill();
+  c.fillStyle = '#6e5234'; c.beginPath(); c.ellipse(x, y, 9 * s, 2 * s, 0, Math.PI, TAU); c.fill();
+  c.fillStyle = '#20160e'; c.beginPath(); c.ellipse(x, y, 4.4 * s, 3.8 * s, 0, Math.PI, TAU); c.fill();
+  sleeper(c, x - 1.4 * s, y + .4 * s, s * .9, { body: '#6e5e56', head: '#7a6a60', ear: 'pointy' }, breath(a, t));
+  c.fillStyle = '#5b8a3a'; el(c, x - 6 * s, y - 4.4 * s, 1.8 * s, .7 * s, -.4); el(c, x + 5.4 * s, y - 4.8 * s, 1.6 * s, .7 * s, .4);
+}};
+
+// Waben fuer Bienenlarve und -puppe: drei Zellen wie beim Ei.
+function combs(c, x, y, s, fill) {
+  c.fillStyle = 'rgba(30,40,15,.2)'; el(c, x, y, 9 * s, 3 * s, 0);
+  const hex = (cx, cy, r, col) => { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 6; i++) { const g = i * Math.PI / 3; c.lineTo(cx + Math.cos(g) * r, cy + Math.sin(g) * r * .62); } c.closePath(); c.fill(); };
+  [[-3.4, -4.6], [3.4, -4.6], [0, -2]].forEach(([dx, dy], i) => {
+    const cx = x + dx * s, cy = y + dy * s;
+    hex(cx, cy, 4 * s, '#c98a22'); hex(cx, cy - .4 * s, 3.1 * s, '#f2c75a'); fill(cx, cy, hex, i);
+  });
+}
+/* Stufe 1 und 2, wo die Art anders aussieht als Baby oder kleines
+ * Erwachsenes: Larve, Kaulquappe, Puppe, Jungfrosch. */
+const STAGE1 = {
+biene(c, x, y, s, a, t) {
+  // Offene Zellen mit je einer weissen, gekruemmten Made
+  combs(c, x, y, s, (cx, cy, hex) => {
+    hex(cx, cy - .2 * s, 2.2 * s, '#e0a83a');
+    c.strokeStyle = '#fbf6e8'; c.lineWidth = 1.1 * s; c.beginPath(); c.arc(cx, cy - .3 * s, .9 * s, .6 + Math.sin(t * 2 + a.ph) * .15, 5.2); c.stroke();
+  });
+},
+frosch(c, x, y, s, a, t) {
+  // Kaulquappe in einer kleinen Pfuetze
+  c.fillStyle = 'rgba(70,120,150,.35)'; el(c, x, y - .4 * s, 9 * s, 3.2 * s, 0);
+  c.fillStyle = 'rgba(150,200,225,.55)'; el(c, x, y - .6 * s, 8 * s, 2.6 * s, 0);
+  const sw = Math.sin(t * 3 + a.ph), px = x + sw * 3 * s, dir = Math.cos(t * 3 + a.ph) >= 0 ? 1 : -1, w = Math.sin(t * 14 + a.ph);
+  c.strokeStyle = '#3a3a2a'; c.lineWidth = .8 * s; c.beginPath(); c.moveTo(px - dir * 1.2 * s, y - .8 * s);
+  c.quadraticCurveTo(px - dir * 2.6 * s, y - (.8 + w) * s, px - dir * 4 * s, y - .8 * s); c.stroke();
+  c.fillStyle = '#3a3a2a'; el(c, px, y - .8 * s, 1.6 * s, 1.2 * s, 0);
+  c.fillStyle = '#fff'; el(c, px + dir * .8 * s, y - 1.2 * s, .3 * s, .3 * s, 0);
+}};
+const STAGE2 = {
+biene(c, x, y, s) {
+  // Mit Wachs zugedeckelte Zellen
+  combs(c, x, y, s, (cx, cy, hex) => {
+    hex(cx, cy - .3 * s, 2.6 * s, '#e8cf86');
+    c.fillStyle = 'rgba(255,255,255,.45)'; el(c, cx - .7 * s, cy - .9 * s, .9 * s, .4 * s, -.3);
+  });
+},
+schmetterling(c, x, y, s, a, t) {
+  // Gruene Puppe, die an einem Zweig haengt und leise schaukelt
+  c.fillStyle = 'rgba(30,40,15,.2)'; el(c, x, y, 5 * s, 1.6 * s, 0);
+  c.strokeStyle = '#6b4a2b'; c.lineWidth = .9 * s; line(c, x - 1 * s, y, x - .6 * s, y - 12 * s); line(c, x - .7 * s, y - 11 * s, x + 3 * s, y - 11.6 * s);
+  c.save(); c.translate(x + 2.4 * s, y - 11.4 * s); c.rotate(Math.sin(t * 1.3 + a.ph) * .12);
+  c.fillStyle = '#7fb84e'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(2.4 * s, 2 * s, 1.6 * s, 5 * s); c.quadraticCurveTo(0, 7.4 * s, -1.6 * s, 5 * s); c.quadraticCurveTo(-2.4 * s, 2 * s, 0, 0); c.fill();
+  c.fillStyle = 'rgba(255,255,255,.35)'; el(c, -.7 * s, 3 * s, .5 * s, 1.4 * s, .2);
+  dots(c, '#e8c040', [[-.8, 2], [.8, 2.2], [0, 5.4]], .3 * s);
+  c.restore();
+},
+frosch(c, x, y, s, a, t) { BABY.frosch(c, x, y, s, a, t); },
+rotkehlchen: Object.assign((c, x, y, s, a, t) => {
+  // Jungvogel: Form wie erwachsen, aber Brust und Kopf braun gesprenkelt, noch ohne Rot
+  const h = a.mv ? Math.abs(Math.sin(t * 10 + a.ph)) * 3 * s : 0;
+  c.save(); c.translate(x, y - h); c.scale(a.dir, 1);
+  c.fillStyle = '#7a5a40'; el(c, -7 * s, -7 * s, 3.5 * s, 1.5 * s, -.5); el(c, -s, -6 * s, 6.5 * s, 4.5 * s, -.2);
+  c.fillStyle = '#c9a77a'; el(c, 2.5 * s, -5 * s, 3.5 * s, 3.5 * s, 0);
+  c.fillStyle = '#7a5a40'; el(c, 4 * s, -10 * s, 3.4 * s, 3.2 * s, 0);
+  dots(c, '#6a4a2e', [[1.4, -6.4], [3.2, -6], [2.2, -4.4], [4, -4.2], [1.2, -3.2], [3, -2.8]], .55 * s);
+  dots(c, '#c9a77a', [[3, -11], [4.8, -11.6], [3.6, -9.4], [2.4, -9.8]], .5 * s);
+  c.fillStyle = '#d8b060'; c.beginPath(); c.moveTo(7 * s, -10.5 * s); c.lineTo(9.5 * s, -9.8 * s); c.lineTo(7 * s, -9 * s); c.fill();
+  c.fillStyle = '#1a1a1a'; el(c, 5 * s, -10.8 * s, .8 * s, .8 * s, 0);
+  c.strokeStyle = '#5a3a20'; c.lineWidth = .8 * s; line(c, -s, -2 * s, -s, 0); line(c, s, -2 * s, s, 0);
+  c.restore();
+}, { grown: true })};
+/* Ein Tier in seiner Stufe zeichnen (a.stage, siehe STAGES und LIFE). */
 function drawAnimal(c, a, x, y, s, t, e, icon) {
   const st = a.stage == null ? 3 : a.stage, k = icon ? 1 : SMALL[a.sp] || 1;
-  if (st === 0) EGG[a.sp](c, x, y, s * k, a, t, e);
-  else if (st === 1) BABY[a.sp](c, x, y, s * k, a, t, e);
+  if (st === 0) (NEWBORN[a.sp] || EGG[a.sp])(c, x, y, s * k, a, t, e);
+  else if (st === 1) (STAGE1[a.sp] || BABY[a.sp])(c, x, y, s * k, a, t, e);
+  // grown: ganze Gestalt wie erwachsen, also so gross wie ein Jungtier
+  else if (st === 2 && STAGE2[a.sp]) STAGE2[a.sp](c, x, y, STAGE2[a.sp].grown ? s * YOUNG : s * k, a, t, e);
   else AD[a.sp](c, x, y, st === 2 ? s * YOUNG : s, a, t, e);
 }
 
@@ -1427,17 +1619,17 @@ class World {
       if (a.stage == null) a.ltxt = 'Neu: ' + stageName(a.sp, a.name, st);
       else if (st > a.stage && label) {
         a.lt = t;
-        a.ltxt = st === 1 ? 'Geschlüpft: ' + stageName(a.sp, a.name, 1) : st === 3 ? 'Ausgewachsen: ' + a.name : 'Gewachsen: ' + stageName(a.sp, a.name, st);
+        a.ltxt = (lifeOf(a.sp).stages[st].say || 'Gewachsen') + ': ' + stageName(a.sp, a.name, st);
       }
-      a.stage = st; a.air = st >= 2 ? a.fly : 0;
+      a.stage = st; a.air = st >= flyFrom(a.sp) ? a.fly : 0;
     });
   }
   /* Entwicklung eines Tiers: Stufe, Alter in Tagen, Tag der Ankunft und
    * der Tag, an dem die naechste Stufe beginnt (null, wenn ausgewachsen). */
   stageInfo(a) {
     const st = a.stage == null ? 3 : a.stage, age = Math.max(0, this.day - a.d);
-    return { stage: st, id: STAGES[st].id, name: st === 1 && a.sp === 'schmetterling' ? 'Raupe' : STAGES[st].name, label: stageName(a.sp, a.name, st),
-             age, d: a.d, next: st < 3 ? a.d + stageStart(st + 1) : null, nextName: st < 3 ? STAGES[st + 1].name : null,
+    return { stage: st, id: STAGES[st].id, name: lifeOf(a.sp).stages[st].name, txt: lifeOf(a.sp).stages[st].txt, label: stageName(a.sp, a.name, st),
+             age, d: a.d, next: st < 3 ? a.d + stageStart(st + 1) : null, nextName: st < 3 ? lifeOf(a.sp).stages[st + 1].name : null,
              fullDay: a.d + stageStart(3), g: Math.min(1, age / stageStart(3)) };
   }
 
@@ -1493,27 +1685,54 @@ class World {
       cv.style.cursor = drag ? 'grabbing' : en ? 'pointer' : 'grab';
       if (this.onHover) this.onHover(en, ev ? local(ev) : null);
     };
-    cv.addEventListener('pointerdown', ev => { drag = start = [ev.clientX, ev.clientY]; cv.setPointerCapture(ev.pointerId); });
+    // Zwei Finger (iPad, Handy): Abstand aendert den Zoom, die Mitte
+    // verschiebt. Danach zaehlt das Loslassen nicht als Antippen.
+    const touches = new Map(); let pinch = null;
+    const pinchState = () => {
+      const [a, b] = [...touches.values()], r = cv.getBoundingClientRect();
+      return { d: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])), mx: (a[0] + b[0]) / 2 - r.left, my: (a[1] + b[1]) / 2 - r.top };
+    };
+    cv.addEventListener('pointerdown', ev => {
+      touches.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      cv.setPointerCapture(ev.pointerId);
+      if (touches.size === 2) { pinch = pinchState(); drag = start = null; if (this.hovered) hover(null); return; }
+      if (touches.size === 1) drag = start = [ev.clientX, ev.clientY];
+    });
     cv.addEventListener('pointermove', ev => {
-      if (!drag) { hover(this.hit(...local(ev)), ev); return; }
+      if (touches.has(ev.pointerId)) touches.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      if (pinch) {
+        if (touches.size < 2) return;
+        const now = pinchState(), z = this.z(cv.clientWidth, cv.clientHeight);
+        this.cam.x -= (now.mx - pinch.mx) / z; this.cam.y -= (now.my - pinch.my) / z;
+        const k = this.zoom(now.d / pinch.d, now.mx, now.my);
+        if (this.onZoom) this.onZoom(k);
+        pinch = now; this.dirty = true; return;
+      }
+      if (!drag) { if (ev.pointerType !== 'touch') hover(this.hit(...local(ev)), ev); return; }
       if (Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 4) return;
       if (this.hovered) hover(null);
       cv.style.cursor = 'grabbing';
       const z = this.z(cv.clientWidth, cv.clientHeight); this.cam.x -= (ev.clientX - drag[0]) / z; this.cam.y -= (ev.clientY - drag[1]) / z; drag = [ev.clientX, ev.clientY]; this.dirty = true;
     });
-    cv.addEventListener('pointerup', ev => {
-      const click = start && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 4;
+    const release = ev => {
+      touches.delete(ev.pointerId);
+      if (pinch) { if (!touches.size) pinch = null; drag = start = null; return; }
+      const click = ev.type === 'pointerup' && start && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 4;
       drag = start = null;
       const en = this.hit(...local(ev));
       if (click) this.select(en === this.selected ? null : en);
-      hover(en, ev);
-    });
+      // Auf Touch gibt es kein Darueberfahren: Antippen oeffnet die Karte,
+      // der kleine Hinweis bliebe sonst haengen.
+      if (ev.pointerType === 'touch') hover(null); else hover(en, ev);
+    };
+    cv.addEventListener('pointerup', release);
+    cv.addEventListener('pointercancel', release);
     cv.addEventListener('pointerleave', () => { if (!drag) hover(null); });
   }
 
   update(dt) {
     this.A.forEach(a => {
-      if (a.stage === 0 || a.wait > 0) { a.wait -= dt; a.mv = false; return; }
+      if (stillAt(a.sp, a.stage) || a.wait > 0) { a.wait -= dt; a.mv = false; return; }
       const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
       if (d < 2) { const w = WAIT[a.sp]; a.wait = w[0] + Math.random() * (w[1] - w[0]); const [x, y] = this.target(a.sp); a.tx = cl(x, 50, 950); a.ty = cl(y, 50, 850); return; }
       const v = a.stage === 1 ? Math.min(SPD[a.sp] * .5, 24) : a.stage === 2 ? SPD[a.sp] * .8 : SPD[a.sp];
@@ -1570,13 +1789,18 @@ class World {
     });
     if (forest) this.deco.forEach(d => SP.push({ y: d.y, f: () => { const [px, py] = P(d.x, d.y), lift = this.elev(d.x, d.y) * z; if (off(px, py - lift, 40)) return; DECO[d.t](c, px, py - lift, s, d.sd, e); } }));
     const as = z * 1.65;
+    // Ein neues Tier waechst in einer Drittelsekunde auf volle Groesse. Der
+    // Zeitstempel des Frames kann ein paar Millisekunden vor seiner Geburt
+    // (now()) liegen: dann waere die Groesse negativ, und die Zeichnungen
+    // ziehen feste Werte davon ab. So klein ist es ohnehin unsichtbar.
+    const pop = a => cl((t - a.born) * 3, 0, 1);
     this.A.forEach(a => {
       const [px, py] = P(a.x, a.y), lift = this.elev(a.x, a.y) * z;
       if (a.air) { if (a.mv || a.sp === 'biene' || a.sp === 'schmetterling') { c.fillStyle = 'rgba(30,40,15,.16)'; el(c, px, py - lift, 3 * as, 1.2 * as, 0); } return; }
       // Wo es steht, fuer hit() und den Auswahlring. Eier und Babys sind kleiner.
       const k = [.5, .65, .8, 1][a.stage == null ? 3 : a.stage];
       a._hx = px; a._hy = py - lift - 7 * as * k; a._hr = (a.sp === 'reh' || a.sp === 'wildschwein' || a.sp === 'fuchs' ? 15 : 10) * as * k + 5;
-      SP.push({ y: a.y, f: () => drawAnimal(c, a, px, py - lift, as * Math.min(1, (t - a.born) * 3), t, e) });
+      SP.push({ y: a.y, f: () => { if (pop(a) > .05) drawAnimal(c, a, px, py - lift, as * pop(a), t, e); } });
     });
     SP.sort((a, b) => a.y - b.y).forEach(o => o.f());
     this.A.forEach(a => {
@@ -1584,7 +1808,7 @@ class World {
       const [px, py] = P(a.x, a.y), lift = this.elev(a.x, a.y) * z, bob = a.sp === 'biene' || a.sp === 'schmetterling';
       const alt = bob ? a.air + Math.sin(t * 3 + a.ph) * 4 : a.mv ? a.air + 10 : a.air;
       a._hx = px; a._hy = py - lift - alt * as; a._hr = 9 * as * (a.stage === 2 ? YOUNG : 1) + 5;
-      drawAnimal(c, a, px, py - lift - alt * as, as * Math.min(1, (t - a.born) * 3), t, e);
+      if (pop(a) > .05) drawAnimal(c, a, px, py - lift - alt * as, as * pop(a), t, e);
     });
     // Ausgewaehltes Tier oder Tier unter der Maus: Ring drumherum
     [[this.selected, 1], [this.hovered, .55]].forEach(([a, k]) => {
@@ -1594,7 +1818,8 @@ class World {
     });
     if (this.animate) this.drawParts(c, SEASON[this.season].part, z);
     if (this.labels) this.A.forEach(a => {
-      const age = t - a.lt; if (age > 2.6 || !a.ltxt) return;
+      // Wie bei pop(): Der Frame kann vor a.lt liegen, dann nicht negativ werden.
+      const age = Math.max(0, t - a.lt); if (age > 2.6 || !a.ltxt) return;
       const [px, py0] = P(a.x, a.y), py = py0 - this.elev(a.x, a.y) * z, h = (a.air || 8) * as, yy = py - h - 24 * as;
       c.strokeStyle = 'rgba(255,255,255,' + (1 - age / 2.6) + ')'; c.lineWidth = 2; c.beginPath(); c.arc(px, py - h, (8 + age * 14) * as, 0, TAU); c.stroke();
       const txt = a.ltxt; c.font = '500 12px Jost, system-ui, sans-serif';
@@ -1808,19 +2033,26 @@ const DECO = [
 const now = () => performance.now() / 1000;
 let last = performance.now();
 function loop(ms) {
+  // Zuerst den naechsten Frame anmelden: Wirft das Zeichnen einmal, steht
+  // sonst jede Welt auf der Seite fuer immer still.
+  requestAnimationFrame(loop);
   const dt = Math.min(.05, (ms - last) / 1000); last = ms;
   worlds.forEach(w => {
     // getClientRects statt offsetParent: Der Hintergrund ist position: fixed.
     if (!w.cv.isConnected || !w.cv.getClientRects().length) return;
-    if (w.animate) {
-      w.acc += dt;
-      if (ms - w.lastDraw < 1000 / w.fps - 2) return;
-      w.lastDraw = ms; w.update(w.acc); w.acc = 0; w.draw(ms / 1000);
+    try {
+      if (w.animate) {
+        w.acc += dt;
+        if (ms - w.lastDraw < 1000 / w.fps - 2) return;
+        w.lastDraw = ms; w.update(w.acc); w.acc = 0; w.draw(ms / 1000);
+      }
+      else if (w.dirty) { w.draw(w.tStill); }
+      w.dirty = false;
+    } catch (err) {
+      // Ein Fehler in einem Frame soll nur diesen Frame kosten.
+      if (!w.loggedError) { w.loggedError = true; console.error(err); }
     }
-    else if (w.dirty) { w.draw(w.tStill); }
-    w.dirty = false;
   });
-  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 window.addEventListener('resize', () => worlds.forEach(w => { w.dirty = true; w.parts = []; }));
@@ -1844,11 +2076,12 @@ const A_DX = { reh: -3, wildschwein: -6, fuchs: 2, igel: -2 };
 function drawAnimalIcon(cv, id, stage) {
   const [k, dy] = A_ICON[id], st = stage == null ? 3 : stage, a = { sp: id, stage: st, dir: 1, ph: 0, mv: false, col: '#f08a3c', col2: '#f7c35a' };
   iconCanvas(cv, (c, W, H) => {
-    if (st < 2) drawAnimal(c, a, W / 2, H - 9 * W / 46, 2.3 * W / 46, .3, {}, true);
+    // Eier, Neugeborene, Larven und Puppen sitzen am Boden des Icons.
+    if (st < 2 || (st === 2 && STAGE2[id] && !STAGE2[id].grown)) drawAnimal(c, a, W / 2, H - 9 * W / 46, 2.3 * W / 46, .3, {}, true);
     else drawAnimal(c, a, W / 2 + (A_DX[id] || 0) * (st === 2 ? YOUNG : 1), H / 2 + dy, k * W / 46, .3, {});
   });
 }
 
-window.Biotop = { World, PLANTS, ANIMALS, SEASON, MONTHS, STAGES, seasonOf, drawPlantIcon, drawAnimalIcon,
+window.Biotop = { World, PLANTS, ANIMALS, SEASON, MONTHS, STAGES, LIFE, GROUP, seasonOf, drawPlantIcon, drawAnimalIcon,
   plantsOf: th => Object.values(PLANTS).filter(p => p.theme === th) };
 })();

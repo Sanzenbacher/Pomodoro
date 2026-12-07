@@ -30,7 +30,11 @@ profiles:
   first_name: Sascha
 
 server:
-  host: 127.0.0.1
+  # 127.0.0.1 = nur dieser Rechner. 0.0.0.0 = auch iPad und Handy im selben
+  # WLAN (Adresse steht beim Start in der Konsole). Achtung: Im lokalen
+  # Betrieb gibt es keine Anmeldung -- jeder im WLAN sieht dann die Daten.
+  # Das Testprofil gibt es nur auf 127.0.0.1.
+  host: 0.0.0.0
   port: 5333
   # local  = eine Installation ohne Anmeldung (wie bisher)
   # hosted = Konten mit E-Mail und Passwort, alles verschluesselt

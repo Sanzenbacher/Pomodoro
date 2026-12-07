@@ -25,8 +25,11 @@
         }
     }
 
+    var kid = document.getElementById('pomo-root').classList.contains('kid');
+
     function describe(count) {
         var minutes = count * 25;
+        if (kid) { return 'Das sind ungefähr ' + minutes + ' Minuten konzentrieren.'; }
         var hours = Math.floor(minutes / 60);
         var rest = minutes % 60;
         return 'Das sind bei 25 Minuten rund ' +
@@ -42,7 +45,10 @@
         hint.textContent = describe(value);
         if (save) {
             Pomo.api('/api/pomodoro/settings', { daily_goal_pomodoros: value })
-                .then(function () { Pomo.toast('Tagesziel: ' + value + ' Pomodoros'); });
+                .then(function () {
+                    Pomo.toast(kid ? 'Ziel: ' + value + (value === 1 ? ' Tomate' : ' Tomaten')
+                                   : 'Tagesziel: ' + value + ' Pomodoros');
+                });
         }
     }
 
@@ -143,6 +149,15 @@
             if (window.PomoBiotop) { window.PomoBiotop.world.setAnimate(bioAnim.checked); }
             Pomo.api('/api/pomodoro/settings', { biotop_anim: bioAnim.checked ? 1 : 0 })
                 .then(function () { Pomo.toast('Animationen ' + (bioAnim.checked ? 'an' : 'aus')); });
+        });
+    }
+
+    // Kindermodus: aendert Farben, Schrift und Texte ueberall -- also neu laden.
+    var kidMode = document.getElementById('kid-mode');
+    if (kidMode) {
+        kidMode.addEventListener('change', function () {
+            Pomo.api('/api/pomodoro/settings', { kid_mode: kidMode.checked ? 1 : 0 })
+                .then(function () { window.location.reload(); });
         });
     }
 

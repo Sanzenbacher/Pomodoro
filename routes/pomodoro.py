@@ -4,6 +4,7 @@ data/pomodoro*.py, die Logik steht dort.
 
 import json
 import os
+import re
 import uuid
 from datetime import date, timedelta
 from urllib.parse import urlencode
@@ -165,6 +166,7 @@ def _profile_helpers():
 @bp.app_context_processor
 def _icon_helpers():
     return {"project_icon": icons.for_project, "icon_svg": icons.svg,
+            "SYMBOL_COLORS": icons.SYMBOL_COLORS, "TILE_COLORS": icons.TILE_COLORS,
             "ICONS": icons.ICONS}
 
 
@@ -334,6 +336,8 @@ def stats_page():
 def journal_page():
     context = _page_context()
     context["active"] = "journal"
+    if context["settings"].get("kid_mode") == 1:
+        return _kid_log_page(context)
     days = max(1, request.args.get("days", 14, type=int))
     timeline = journal.timeline(days)
     for bucket in timeline["days"]:
@@ -349,6 +353,32 @@ def journal_page():
     context["activities"] = activities
     context["feelings"] = journal.feelings()
     return render_template("pomodoro_journal.html", **context)
+
+
+def _kid_log_page(context):
+    """Kindermodus: Zeit eintragen ohne Uhr. Projekt antippen, Dauer
+    antippen, fertig. Uhr-Projekte zaehlen als Tomate (wie ein Nachtrag),
+    reine Journal-Projekte als Aktivitaet -- beides laesst den Garten wachsen."""
+    views = [projects.view(p) for p in pomo.projects(use=None)]
+    context["log_projects"] = [v for v in views if v["use_timer"] or v["use_journal"]]
+    by_id = {v["id"]: v for v in views}
+    recent = []
+    for bucket in journal.timeline(3)["days"]:
+        for item in reversed(bucket["items"]):
+            if item["type"] not in ("activity", "pomodoro"):
+                continue
+            recent.append({
+                "day": stats.day_label(bucket["day"]),
+                "label": item.get("label") or "Ohne Projekt",
+                "minutes": item.get("minutes"),
+                "view": by_id.get(item.get("project_id")),
+                "tomato": item["type"] == "pomodoro",
+                # Loeschen nur, was hier eingetragen wurde -- nicht die Uhr.
+                "delete": ("/api/pomodoro/journal/" + item["id"]) if item["type"] == "activity"
+                          else ("/api/pomodoro/sessions/" + item["id"]) if item.get("manual") else None,
+            })
+    context["recent"] = recent
+    return render_template("pomodoro_log_kid.html", **context)
 
 
 @bp.route("/pomodoro/biotop")
@@ -557,7 +587,14 @@ def api_project_update(project_id):
     fields = {k: v for k, v in data.items()
               if k in ("label", "color", "archived", "is_default", "display_font",
                        "hue_shift", "chroma_scale", "palette_locked", "stats_color",
-                       "icon")}
+                       "icon", "icon_color", "icon_bg")}
+    # Symbolfarben: #rrggbb oder leer (= aus der Projektpalette).
+    for key in ("icon_color", "icon_bg"):
+        if key in fields:
+            value = (fields[key] or "").strip()
+            if value and not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+                return jsonify({"ok": False, "reason": "Unbekannte Farbe."}), 400
+            fields[key] = value.lower() or None
     try:
         fields.update(_use_payload(data, {k: row[k] for k in ("use_timer", "use_journal")}))
     except ValueError as error:

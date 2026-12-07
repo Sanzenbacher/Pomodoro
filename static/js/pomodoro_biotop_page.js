@@ -26,7 +26,10 @@
 
     const world = new B.World($('bio-world'), {
         theme: cur.theme, year: cur.year, month: cur.mon, entries: cur.entries, day: cur.day,
-        animate: $('bio-anim').checked, interactive: true, labels: true, onChange: render
+        animate: $('bio-anim').checked, interactive: true, labels: true, onChange: render,
+        // Fuellt den Kasten auch auf schmalen, hohen Bildschirmen (Handy):
+        // dort ragt die Welt seitlich hinaus und laesst sich verschieben.
+        fit: 'cover'
     });
     world.onZoom = k => { $('bio-zr').textContent = k.toFixed(1) + '×'; };
 
@@ -125,25 +128,29 @@
         return '<dt>GEBRACHT VON</dt><dd><div class="sub">' + esc(why) + ' (' + o.plants.length + ')</div>' +
             '<div class="bio-plist">' + plantList(o.plants) + '</div></dd>';
     }
-    // Entwicklung: Ei, Baby, Jungtier, ausgewachsen (Biotop.STAGES). Wie bei
-    // den Pflanzen waechst ein Tier nur bis zum letzten Tag seines Monats.
+    // Entwicklung: vier Stufen je Art (Biotop.LIFE), Zeitplan aus Biotop.STAGES.
+    // Wie bei den Pflanzen waechst ein Tier nur bis zum letzten Tag seines Monats.
+    function nextText(a, si) {
+        const life = B.LIFE[a.sp];
+        if (si.next == null) { return 'ausgewachsen seit ' + dayName(si.fullDay); }
+        if (si.next > cur.length) { return 'Der Monat endet vorher, es bleibt bei „' + si.name + '“.'; }
+        const left = si.next - world.day;
+        return 'nächste Stufe: ' + life.stages[si.stage + 1].name + ', ' +
+            (left === 1 ? 'morgen' : 'in ' + days(left)) + ', am ' + dayName(si.next);
+    }
     function stageRow(a) {
-        const si = world.stageInfo(a);
-        let txt;
-        if (si.next == null) { txt = 'ausgewachsen seit ' + dayName(si.fullDay); }
-        else if (si.next > cur.length) { txt = 'Der Monat endet vorher, es bleibt ' + (si.stage === 2 ? 'ein Jungtier' : si.stage === 1 ? 'ein Baby' : 'ein Ei') + '.'; }
-        else {
-            const left = si.next - world.day, when = (left === 1 ? 'morgen' : 'in ' + days(left)) + ', am ' + dayName(si.next);
-            txt = si.stage === 0 ? 'schlüpft ' + when : si.stage === 1 ? 'wird ' + when + ' zum Jungtier' : 'ausgewachsen ' + when;
-        }
-        const steps = B.STAGES.map((x, i) => '<span' + (i === si.stage ? '' : ' class="sub"') + '>' + esc(i === 3 ? 'erwachsen' : i === 1 && a.sp === 'schmetterling' ? 'Raupe' : x.name) + '</span>').join(' <span class="sub">›</span> ');
-        return '<dt>ENTWICKLUNG</dt><dd><span class="pct">' + esc(si.stage === 3 ? 'Ausgewachsen' : si.name) + '</span>' +
+        const si = world.stageInfo(a), life = B.LIFE[a.sp];
+        const steps = life.stages.map((x, i) => '<span' + (i === si.stage ? '' : ' class="sub"') + '>' + esc(x.name) + '</span>').join(' <span class="sub">›</span> ');
+        return '<dt>ENTWICKLUNG</dt><dd><span class="pct">' + esc(si.name) + '</span>' +
+            '<div class="sub">' + esc(si.txt) + '</div>' +
             '<div class="bio-prog"><i style="width:' + Math.round(si.g * 100) + '%"></i></div>' +
-            '<div class="sub">' + steps + '</div><div class="sub">' + esc(txt) + '</div></dd>';
+            '<div class="sub">' + steps + '</div><div class="sub">' + esc(nextText(a, si)) + '</div></dd>' +
+            '<dt>ART</dt><dd>' + esc(B.GROUP[life.group].name) + '<div class="sub">' + esc(B.GROUP[life.group].txt) + '</div></dd>';
     }
     function showAnimal(a) {
         const o = world.animalOrigin(a);
         if (!o) { info.hidden = true; world.selected = null; world.dirty = true; return; }
+        if (KID) { showAnimalKid(a, o); return; }
         const def = B.ANIMALS[world.theme].find(z => z.id === a.sp);
         info.innerHTML =
             '<button class="x" id="bio-info-x" title="Schließen">×</button>' +
@@ -155,9 +162,73 @@
             stageRow(a) +
             '<dt>REGEL</dt><dd>' + esc(def.rule) + '</dd>' +
             originRow(a, o) +
+            '<dt>WUSSTEST DU?</dt><dd>' + esc(B.LIFE[a.sp].fact) + '</dd>' +
             '</dl>';
         info.hidden = false;
         B.drawAnimalIcon($('bio-info-icon'), a.sp, a.stage);
+        $('bio-info-x').onclick = () => world.select(null);
+    }
+
+    // ------------------------------------------------------------ Kindermodus
+    // Dieselben Fakten, in einfachen Saetzen: Was ist das fuer ein Tier, wie
+    // waechst es auf (mit Bildchen je Stufe), warum ist es da, und ein Fakt.
+
+    const KID = document.getElementById('pomo-root').classList.contains('kid');
+    const GROUP_ICON = { saeuger: '🐾', vogel: '🪶', insekt: '🐞', amphib: '💧', weichtier: '🐌' };
+    const inDays = n => n === 1 ? 'morgen' : 'in ' + n + ' Tagen';
+    function kidPlants(list) {
+        const max = 6, shown = list.slice(0, max);
+        return '<div class="kid-chips">' + shown.map(e => '<button class="kid-chip" data-entry="' + world.entries.indexOf(e) + '">' +
+            esc(B.PLANTS[e.plant].name) + '</button>').join('') +
+            (list.length > max ? '<span class="kid-more">und ' + (list.length - max) + ' mehr</span>' : '') + '</div>';
+    }
+    function showAnimalKid(a, o) {
+        const si = world.stageInfo(a), life = B.LIFE[a.sp], group = B.GROUP[life.group];
+        const def = B.ANIMALS[world.theme].find(z => z.id === a.sp);
+        let next;
+        if (si.next == null) { next = 'Fertig gewachsen!'; }
+        else if (si.next > cur.length) { next = 'Der Monat ist zu Ende, bevor es weiterwächst.'; }
+        else { next = inDays(si.next - world.day) + ' wird daraus: ' + life.stages[si.stage + 1].name; next = next[0].toUpperCase() + next.slice(1); }
+        let why;
+        if (o.species) { why = 'Der Fuchs kommt, wenn schon drei andere Tierarten im Wald wohnen.'; }
+        else { why = 'Es ist gekommen, weil genug passende Pflanzen gewachsen sind (' + def.rule + '):'; }
+        info.innerHTML =
+            '<button class="x" id="bio-info-x" title="Schließen">×</button>' +
+            '<div class="head"><canvas class="bio-icon" id="bio-info-icon"></canvas><div>' +
+            '<div class="cg nm">' + esc(a.name) + '</div><div class="kid-stage">' + esc(si.name) + '</div></div></div>' +
+            '<p class="kid-txt">' + esc(si.txt) + '</p>' +
+            '<div class="kid-h">So wächst es auf</div>' +
+            '<div class="kid-steps">' + life.stages.map((x, i) =>
+                '<div class="kid-step' + (i === si.stage ? ' on' : i < si.stage ? ' done' : '') + '">' +
+                '<canvas data-stage="' + i + '"></canvas><span>' + esc(x.name) + '</span></div>').join('<i>›</i>') + '</div>' +
+            '<p class="kid-next">' + esc(next) + '</p>' +
+            '<div class="kid-h">' + GROUP_ICON[life.group] + ' Ein ' + esc(group.name) + '</div>' +
+            '<p class="kid-txt">' + esc(group.txt) + '</p>' +
+            '<div class="kid-h">Warum ist es hier?</div>' +
+            '<p class="kid-txt">' + esc(why) + '</p>' + (o.species ? '' : kidPlants(o.plants)) +
+            '<div class="kid-fact"><b>💡 Wusstest du?</b> ' + esc(life.fact) + '</div>' +
+            '<p class="kid-small">Im Garten geht alles viel schneller als in echt.</p>';
+        info.hidden = false;
+        B.drawAnimalIcon($('bio-info-icon'), a.sp, a.stage);
+        info.querySelectorAll('.kid-step canvas').forEach(cv => B.drawAnimalIcon(cv, a.sp, +cv.dataset.stage));
+        $('bio-info-x').onclick = () => world.select(null);
+    }
+    function showPlantKid(e) {
+        const p = B.PLANTS[e.plant], gr = world.growth(e);
+        const helps = world.animalsFor(e).map(x => x.name);
+        const left = e.d + gr.fullAge - world.day;
+        info.innerHTML =
+            '<button class="x" id="bio-info-x" title="Schließen">×</button>' +
+            '<div class="head"><canvas class="bio-icon" id="bio-info-icon"></canvas><div>' +
+            '<div class="cg nm">' + esc(p.name) + '</div><div class="kid-stage">' + esc(CAT[p.cat] || '') + '</div></div></div>' +
+            '<div class="kid-h">Gepflanzt für</div><p class="kid-txt">' + esc(e.who || srcName(e)) + ', am ' + esc(dayName(e.d)) + '</p>' +
+            '<div class="kid-h">So groß ist sie</div>' +
+            '<div class="bio-prog kid-prog"><i style="width:' + Math.round(gr.g * 100) + '%"></i></div>' +
+            '<p class="kid-next">' + esc(gr.full ? 'Fertig gewachsen!' : e.d + gr.fullAge > cur.length ? 'Der Monat ist zu Ende, bevor sie ganz groß ist.'
+                : (left === 1 ? 'Morgen' : 'In ' + left + ' Tagen') + ' ist sie ganz groß.') + '</p>' +
+            (helps.length ? '<div class="kid-h">Sie hilft diesen Tieren</div><p class="kid-txt">' + esc(helps.join(', ')) + '</p>' : '');
+        info.hidden = false;
+        B.drawPlantIcon($('bio-info-icon'), e.plant, world.season);
         $('bio-info-x').onclick = () => world.select(null);
     }
 
@@ -171,7 +242,7 @@
         if (!e || e === world.selected) { tip.hidden = true; return; }
         if (e.sp) {
             const o = world.animalOrigin(e);
-            tip.innerHTML = '<div>' + esc(world.stageInfo(e).label) + '</div><div class="sub">' + (o ? esc(sinceText(o.d)) + ' · Klick für Herkunft' : '') + '</div>';
+            tip.innerHTML = '<div>' + esc(world.stageInfo(e).label) + '</div><div class="sub">' + (o ? (KID ? 'Klick drauf, dann erfährst du mehr!' : esc(sinceText(o.d)) + ' · Klick für Herkunft') : '') + '</div>';
         } else {
             const p = B.PLANTS[e.plant], gr = world.growth(e);
             tip.innerHTML = '<div>' + esc(p.name) + ' · ' + pct(gr.g) + '</div><div class="sub">' + esc(srcName(e)) + '</div>';
@@ -187,6 +258,7 @@
         const e = world.selected;
         if (e && e.sp) { showAnimal(e); return; }
         if (!e || e.d > world.day) { info.hidden = true; if (e) { world.selected = null; world.dirty = true; } return; }
+        if (KID) { showPlantKid(e); return; }
         const p = B.PLANTS[e.plant], gr = world.growth(e);
         info.innerHTML =
             '<button class="x" id="bio-info-x" title="Schließen">×</button>' +

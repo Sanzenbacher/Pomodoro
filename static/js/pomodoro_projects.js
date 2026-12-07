@@ -45,6 +45,8 @@
 
     var projectId = Number(detail.getAttribute('data-id'));
     var root = document.getElementById('pomo-root');
+    // Kindermodus: feste helle Farben -- die Projektpalette nicht auf die Seite legen.
+    var kid = root.classList.contains('kid');
 
     var hue = document.getElementById('hue');
     var chroma = document.getElementById('chr');
@@ -60,11 +62,13 @@
 
     function apply(palette, font) {
         current = palette;
-        for (var i = 0; i < ROLES.length; i++) {
-            root.style.setProperty('--pomo-' + ROLES[i][0], palette[ROLES[i][0]]);
+        if (!kid) {
+            for (var i = 0; i < ROLES.length; i++) {
+                root.style.setProperty('--pomo-' + ROLES[i][0], palette[ROLES[i][0]]);
+            }
+            root.style.setProperty('--pomo-line', palette.line);
+            if (font) { root.style.setProperty('--pomo-display', "'" + font + "'"); }
         }
-        root.style.setProperty('--pomo-line', palette.line);
-        if (font) { root.style.setProperty('--pomo-display', "'" + font + "'"); }
         renderRoles(palette);
         renderContrast(palette);
         renderState(palette);
@@ -206,6 +210,26 @@
         });
     });
 
+    // Kindermodus: nur Name und Farbe, der Rest bleibt, wie er ist.
+    var kidSave = document.getElementById('kid-save');
+    if (kidSave) {
+        var kidLabel = document.getElementById('kid-label');
+        var saveKid = function () {
+            Pomo.api('/api/pomodoro/projects/' + projectId, {
+                label: kidLabel.value,
+                color: document.getElementById('kid-color').value
+            }).then(function (result) {
+                if (result && result.ok === false) { Pomo.toast(result.reason || 'Ging nicht.'); return; }
+                Pomo.toast('Gespeichert!');
+                window.location.reload();
+            });
+        };
+        kidSave.addEventListener('click', saveKid);
+        kidLabel.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') { saveKid(); }
+        });
+    }
+
     document.getElementById('lock').addEventListener('click', function () {
         var locked = this.textContent.indexOf('FESTHALTEN') > -1;
         Pomo.api('/api/pomodoro/projects/' + projectId, { palette_locked: locked ? 1 : 0 })
@@ -257,6 +281,7 @@
     });
 
     document.getElementById('rm-project').addEventListener('click', function () {
+        if (kid && !window.confirm('Willst du dieses Projekt wirklich löschen?')) { return; }
         Pomo.api('/api/pomodoro/projects/' + projectId, null, 'DELETE')
             .then(function (result) {
                 if (!result.ok) {
@@ -283,6 +308,30 @@
         Pomo.api('/api/pomodoro/projects/' + projectId, { icon: pick.getAttribute('data-icon') || null })
             .then(function () { window.location.reload(); });
     });
+
+    // ------------------------------------------------------------ Symbolfarben
+
+    /* Symbol und Kachelgrund: Farbfeld oder eigene Farbe, leer = Auto. */
+    var iconColors = document.getElementById('icon-colors');
+    if (iconColors) {
+        var saveIconColor = function (key, value) {
+            var body = {};
+            body[key] = value || null;
+            Pomo.api('/api/pomodoro/projects/' + projectId, body).then(function (result) {
+                if (result && result.ok === false) { Pomo.toast(result.reason || 'Ging nicht.'); return; }
+                window.location.reload();
+            });
+        };
+        iconColors.addEventListener('click', function (event) {
+            var pick = event.target.closest('.swatch-pick');
+            if (!pick) { return; }
+            saveIconColor(pick.closest('.icon-color-row').getAttribute('data-key'), pick.getAttribute('data-value'));
+        });
+        iconColors.addEventListener('change', function (event) {
+            if (!event.target.classList.contains('swatch-own')) { return; }
+            saveIconColor(event.target.closest('.icon-color-row').getAttribute('data-key'), event.target.value);
+        });
+    }
 
     // ------------------------------------------------------------ Verwendung
 

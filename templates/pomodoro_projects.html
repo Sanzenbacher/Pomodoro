@@ -2,12 +2,18 @@
 {% block title %}Projekte & Aktivitäten{% endblock %}
 
 {% block content %}
+{#- Kindermodus: nur Name, Farbe, Symbol, Bild und Pflanze. Was ausgeblendet
+    ist, bleibt im DOM, weil pomodoro_projects.js es anspricht. #}
+{% set kid = settings.kid_mode == 1 %}
 <div class="proj-layout">
 
   <!-- Liste: Projekte und Aktivitaeten sind eine Liste von Kategorien
        (KONZEPT-PROJEKTE-AKTIVITAETEN.md). Der Umschalter filtert nur. -->
   <div class="proj-list" id="proj-list" data-filter="{{ filter }}">
-    <div class="proj-filter" role="tablist">
+    {% if kid %}
+    <div class="kid-list-head cg">Deine Projekte</div>
+    {% endif %}
+    <div class="proj-filter" role="tablist" {{ 'hidden' if kid }}>
       {% for key, name in [('all', 'Alle'), ('timer', 'Timer'), ('journal', 'Journal')] %}
         <a role="tab" class="{{ 'on' if filter == key }}" aria-selected="{{ 'true' if filter == key else 'false' }}"
            href="?filter={{ key }}{% if project %}&project={{ project.id }}{% endif %}">{{ name }} <span class="mono">{{ filter_counts[key] }}</span></a>
@@ -15,14 +21,17 @@
     </div>
     <div style="padding: 14px 22px 18px; display: flex; gap: 10px; align-items: center;">
       <input class="field" id="new-label" style="flex-grow: 1;"
-             placeholder="{{ 'Neue Aktivität …' if filter == 'journal' else ('Neues Projekt …' if filter == 'timer' else 'Neues Projekt oder Aktivität …') }}">
-      <button class="btn small primary" id="new-go">ANLEGEN</button>
+             placeholder="{{ 'Neues Projekt …' if kid else ('Neue Aktivität …' if filter == 'journal' else ('Neues Projekt …' if filter == 'timer' else 'Neues Projekt oder Aktivität …')) }}">
+      <button class="btn small primary" id="new-go">{{ '+ Neu' if kid else 'ANLEGEN' }}</button>
     </div>
     {% for p in categories %}
       <div class="proj-row {{ 'on' if project and p.id == project.id }}" data-id="{{ p.id }}">
         {{ project_icon(p, 48) }}
         <div style="flex-grow: 1; min-width: 0;">
           <div class="nm">{{ p.label }}</div>
+          {% if kid %}
+          <div class="kid-count">{{ p.sessions }} 🍅{% if not p.use_timer %} · <span class="kid-off">nicht in der Uhr</span>{% endif %}</div>
+          {% else %}
           <div class="pal-strip" style="width: 132px; height: 4px;">
             {% for role in ['bg', 'a4', 'a1', 'a2', 'a3'] %}
               <div style="background: {{ p.palette[role] }}"></div>
@@ -32,8 +41,9 @@
             {% if p.use_timer %}<span class="use-tag">TIMER</span>{% endif %}
             {% if p.use_journal %}<span class="use-tag journal">JOURNAL</span>{% endif %}
           </div>
+          {% endif %}
         </div>
-        <div style="flex-shrink: 0; text-align: right;">
+        <div style="flex-shrink: 0; text-align: right;" {{ 'hidden' if kid }}>
           <div class="badge" style="border: 1px solid {{ 'var(--pomo-a2)' if p.palette_locked else 'var(--pomo-line)' }};
                                     color: {{ 'var(--pomo-a2)' if p.palette_locked else 'var(--pomo-muted)' }};">
             {{ 'FIX' if p.palette_locked else 'AUTO' }}
@@ -55,37 +65,56 @@
   <div class="proj-detail" id="detail" data-id="{{ project.id if project }}"
        data-default="{{ 1 if project and project.is_default else 0 }}">
     {% if not project %}
-      <div class="hand" style="font-size: 22px;">Noch nichts ausgewählt.</div>
+      <div class="hand" style="font-size: 22px;">{{ 'Wähl links ein Projekt aus oder leg ein neues an.' if kid else 'Noch nichts ausgewählt.' }}</div>
     {% else %}
+
+    {% if kid %}
+    <div class="card kid-name-card">
+      <div class="label">Name und Farbe</div>
+      <div class="kid-name-row">
+        {{ project_icon(project, 56) }}
+        <input class="field" id="kid-label" value="{{ project.label }}" aria-label="Name des Projekts">
+        <input type="color" id="kid-color" value="{{ project.color or '#FF9679' }}" aria-label="Farbe">
+        <button class="btn small primary" id="kid-save">Speichern</button>
+      </div>
+    </div>
+    {% endif %}
 
     <!-- Wo die Kategorie zur Auswahl steht, und was sie im Biotop pflanzt. -->
     <div class="card proj-use">
+      {#- Kindermodus: nur der Schalter fuer die Uhr. Ohne ihn taucht eine
+          reine Journal-Kategorie dort nie auf, und das Journal ist ausgeblendet. #}
       <div>
-        <div class="label">VERWENDUNG</div>
+        <div class="label">{{ 'In der Uhr' if kid else 'VERWENDUNG' }}</div>
         <div class="use-switches" style="margin-top: 10px;">
           <label class="use-switch">
             <input type="checkbox" id="use-timer" aria-label="Im Timer anbieten" {{ 'checked' if project.use_timer }}
                    {{ 'disabled' if project.is_default or (project.use_timer and not project.use_journal) }}>
+            {% if kid %}
+            <span><b>In der Uhr zeigen</b><br><span class="note">Dann kannst du das Projekt auf der Uhr-Seite auswählen.</span></span>
+            {% else %}
             <span><b>Im Timer</b> anbieten<br><span class="note">Zählt als Fokuszeit, wenn du damit arbeitest.</span></span>
+            {% endif %}
           </label>
-          <label class="use-switch">
+          <label class="use-switch" {{ 'hidden' if kid }}>
             <input type="checkbox" id="use-journal" aria-label="Im Journal anbieten" {{ 'checked' if project.use_journal }}
                    {{ 'disabled' if project.use_journal and not project.use_timer }}>
             <span><b>Im Journal</b> anbieten<br><span class="note">Für Nachgetragenes neben dem Timer, zählt nicht als Fokuszeit.</span></span>
           </label>
         </div>
-        <div class="note" style="font-size: 10.5px; margin-top: 8px;">
+        <div class="note" style="font-size: 10.5px; margin-top: 8px;" {{ 'hidden' if kid }}>
           {{ project.sessions }} Sitzung{{ 'en' if project.sessions != 1 }} · {{ project.entries }} Journal-Eintr{{ 'äge' if project.entries != 1 else 'ag' }}.
           Eins von beiden bleibt an — zum Ausblenden löschen bzw. archivieren.
         </div>
       </div>
       {% if plants %}
         <div>
-          <div class="label">IM BIOTOP</div>
+          <div class="label">{{ 'Was wächst dafür in deinem Garten?' if kid else 'IM BIOTOP' }}</div>
           <div class="proj-plants" id="proj-plants" style="margin-top: 10px;"
                data-garten="{{ plants.garten }}" data-wald="{{ plants.wald }}"></div>
           <div class="note" style="font-size: 10.5px; margin-top: 8px;">
-            Gilt ab jetzt, Gewachsenes bleibt. <a class="textbtn" href="/pomodoro/biotop#bio-map">ALLE ZUORDNUNGEN</a>
+            {% if kid %}Tipp drauf, um eine andere Pflanze auszusuchen.
+            {% else %}Gilt ab jetzt, Gewachsenes bleibt. <a class="textbtn" href="/pomodoro/biotop#bio-map">ALLE ZUORDNUNGEN</a>{% endif %}
           </div>
         </div>
       {% endif %}
@@ -93,37 +122,59 @@
 
     <div style="display: flex; gap: 22px; align-items: flex-start;">
 
-      <div style="width: 330px; flex-shrink: 0;">
-        <div class="label">ICON</div>
+      <div style="{{ 'flex-grow: 1;' if kid else 'width: 330px; flex-shrink: 0;' }}">
+        <div class="label">{{ 'Such dir ein Symbol aus' if kid else 'ICON' }}</div>
         <div class="icon-grid" id="icon-grid" style="margin-top: 9px;">
           <button type="button" class="icon-pick {{ 'on' if not project.icon_set }}" data-icon="" title="Automatisch aus dem Namen">
             <span class="auto">AUTO</span>
           </button>
           <button type="button" class="icon-pick {{ 'on' if project.icon_set == 'letter' }}" data-icon="letter" title="Monogramm">
-            {{ icon_svg(None, project.label, project.palette, 34) }}
+            {{ icon_svg(None, project.label, project.icon_palette, 34) }}
           </button>
           {% for key, item in ICONS.items() %}
             <button type="button" class="icon-pick {{ 'on' if project.icon_set == key }}" data-icon="{{ key }}" title="{{ item[0] }}">
-              {{ icon_svg(key, item[0], project.palette, 34) }}
+              {{ icon_svg(key, item[0], project.icon_palette, 34) }}
             </button>
           {% endfor %}
         </div>
 
-        <div class="label" style="margin-top: 18px;">BILD</div>
+        {#- Eigene Farben fuer das Symbol: Symbol und Kachelgrund. Auto = aus
+            der Projektpalette (Bild oder Leitfarbe). #}
+        <div class="icon-colors" id="icon-colors">
+          <div class="icon-color-row" data-key="icon_color">
+            <span class="label">{{ 'Farbe vom Symbol' if kid else 'SYMBOLFARBE' }}</span>
+            <button type="button" class="swatch-pick auto {{ 'on' if not project.icon_color }}" data-value="" title="Automatisch aus den Projektfarben">{{ 'Auto' if kid else 'AUTO' }}</button>
+            {% for col in SYMBOL_COLORS %}
+              <button type="button" class="swatch-pick {{ 'on' if project.icon_color == col }}" data-value="{{ col }}" style="background: {{ col }}" title="{{ col }}"></button>
+            {% endfor %}
+            <input type="color" class="swatch-own" value="{{ project.icon_color or project.icon_palette.a1 }}" title="{{ 'Eigene Farbe' if kid else 'EIGENE FARBE' }}">
+          </div>
+          <div class="icon-color-row" data-key="icon_bg">
+            <span class="label">{{ 'Hintergrund' if kid else 'KACHEL' }}</span>
+            <button type="button" class="swatch-pick auto {{ 'on' if not project.icon_bg }}" data-value="" title="Automatisch aus den Projektfarben">{{ 'Auto' if kid else 'AUTO' }}</button>
+            {% for col in TILE_COLORS %}
+              <button type="button" class="swatch-pick {{ 'on' if project.icon_bg == col }}" data-value="{{ col }}" style="background: {{ col }}" title="{{ col }}"></button>
+            {% endfor %}
+            <input type="color" class="swatch-own" value="{{ project.icon_bg or project.icon_palette.bg }}" title="{{ 'Eigene Farbe' if kid else 'EIGENE FARBE' }}">
+          </div>
+        </div>
+
+        <div class="label" style="margin-top: 18px;">{{ 'Oder nimm ein eigenes Bild' if kid else 'BILD' }}</div>
         <div class="drop {{ '' if project.has_image else 'empty' }}" id="drop" style="margin-top: 9px;">
           {% if project.has_image %}
             <img id="art" src="{{ url_for('pomodoro.media', name=project.image) }}" alt="">
           {% endif %}
           <div class="hint">
-            <div>BILD HIERHER ZIEHEN</div>
+            <div>{{ 'Bild hierher ziehen oder klicken' if kid else 'BILD HIERHER ZIEHEN' }}</div>
             <div style="letter-spacing: .1em; opacity: .7;">PNG · JPG · WEBP · bis 8 MB</div>
           </div>
           <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
         </div>
-        <div class="note" id="fileline" style="font-size: 10.5px; color: var(--pomo-muted); margin-top: 8px;">
+        <div class="note" id="fileline" style="font-size: 10.5px; color: var(--pomo-muted); margin-top: 8px;" {{ 'hidden' if kid }}>
           {% if project.has_image %}{{ project.image }}{% else %}Kein Bild — die Farben kommen aus der Leitfarbe.{% endif %}
         </div>
 
+        <div {{ 'hidden' if kid }}>
         <div class="label" style="margin-top: 18px;">LEITFARBE OHNE BILD</div>
         <div style="display: flex; gap: 10px; align-items: center; margin-top: 8px;">
           <input type="color" id="color" value="{{ project.color or '#FF9679' }}"
@@ -144,9 +195,10 @@
         <div class="note" style="font-size: 10.5px; margin-top: 6px;">
           Automatisch: nah an der Leitfarbe, aber mit deutlichem Abstand zu allen anderen Projekten.
         </div>
+        </div>
       </div>
 
-      <div style="flex-grow: 1; min-width: 0;">
+      <div style="flex-grow: 1; min-width: 0;" {{ 'hidden' if kid }}>
         <div style="display: flex; justify-content: space-between; align-items: baseline;">
           <div class="label">ROLLEN</div>
           <div class="label" style="letter-spacing: .04em;">Schloss = bleibt beim Neurechnen stehen</div>
@@ -158,7 +210,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" {{ 'hidden' if kid }}>
       <div style="display: flex; gap: 26px; align-items: flex-start; flex-wrap: wrap;">
         <div style="width: 200px;">
           <div class="label">FARBTON DREHEN <span id="hue-val" class="mono" style="color: var(--pomo-a2);"></span></div>
@@ -188,7 +240,7 @@
     </div>
 
     <div style="display: flex; gap: 16px; align-items: stretch; flex-wrap: wrap;">
-      <div class="card" style="flex-grow: 1; min-width: 380px;">
+      <div class="card" style="flex-grow: 1; min-width: 380px;" {{ 'hidden' if kid }}>
         <div class="label">SO SIEHT DER TIMER AUS</div>
         <div style="display: flex; align-items: center; gap: 22px; margin-top: 14px;">
           <div style="position: relative; width: 104px; height: 104px; flex-shrink: 0;">
@@ -216,18 +268,23 @@
         </div>
       </div>
 
-      <div class="card" style="width: 280px; flex-shrink: 0;">
-        <div class="label">ZUSTAND</div>
-        <div id="state-box" style="font-size: 11.5px; line-height: 1.85; margin-top: 11px;"></div>
-        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
-          <button class="btn small" id="lock">{{ 'WIEDER AUTOMATISCH' if project.palette_locked else 'FARBEN FESTHALTEN' }}</button>
+      <div class="card" style="{{ 'flex-grow: 1;' if kid else 'width: 280px; flex-shrink: 0;' }}">
+        <div class="label" {{ 'hidden' if kid }}>ZUSTAND</div>
+        <div id="state-box" style="font-size: 11.5px; line-height: 1.85; margin-top: 11px;" {{ 'hidden' if kid }}></div>
+        <div class="{{ 'kid-danger-row' if kid }}" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
+          <button class="btn small" id="lock" {{ 'hidden' if kid }}>{{ 'WIEDER AUTOMATISCH' if project.palette_locked else 'FARBEN FESTHALTEN' }}</button>
+          {% if kid %}
+          <button class="btn small danger" id="rm-image" {{ 'hidden' if not project.has_image }}>Bild wegnehmen</button>
+          <button class="btn small danger" id="rm-project">Projekt löschen</button>
+          {% else %}
           <button class="btn small danger" id="rm-image" {{ 'disabled' if not project.has_image }}>BILD ENTFERNEN</button>
           <button class="btn small danger" id="rm-project">{{ 'AKTIVITÄT' if not project.use_timer else 'PROJEKT' }} LÖSCHEN</button>
+          {% endif %}
         </div>
       </div>
     </div>
 
-    {% if collisions %}
+    {% if collisions and not kid %}
       <div class="card" style="border-color: var(--pomo-warn);">
         <div class="label" style="color: var(--pomo-warn);">ZU ÄHNLICH</div>
         <div class="note" style="margin-top: 8px;">

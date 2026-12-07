@@ -93,13 +93,22 @@ var Pomo = (function () {
                (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
     }
 
-    var KIND_LABEL = {
+    // Kindermodus (Einstellung kid_mode): einfache Worte, siehe base.html.
+    var root = document.getElementById('pomo-root');
+    var KID = !!(root && root.classList.contains('kid'));
+
+    var KIND_LABEL = KID ? {
+        work: 'Konzentrieren',
+        short_break: 'Kurze Pause',
+        long_break: 'Große Pause'
+    } : {
         work: 'ARBEITSPHASE',
         short_break: 'KURZE PAUSE',
         long_break: 'LANGE PAUSE'
     };
 
     function overLabel(kind) {
+        if (KID) { return kind === 'work' ? 'Zeit ist um' : 'Pause ist um'; }
         return kind === 'work' ? 'ÜBERZEIT' : 'PAUSE ÜBERZOGEN';
     }
 
@@ -136,7 +145,7 @@ var Pomo = (function () {
             box.classList.toggle('over', !stop);
             box.classList.toggle('capped', stop);
             time.textContent = '+' + mmss(over);
-            label.textContent = stop ? 'ANGEHALTEN' : overLabel(state.session.kind);
+            label.textContent = stop ? (KID ? 'Angehalten' : 'ANGEHALTEN') : overLabel(state.session.kind);
             // Eine volle Runde = eine weitere Phasenlaenge.
             var lap = planned ? (over % planned) / planned : 0;
             ring.setAttribute('stroke-dashoffset',
@@ -149,7 +158,8 @@ var Pomo = (function () {
         box.classList.remove('over', 'capped');
         var left = remaining();
         time.textContent = mmss(left);
-        label.textContent = state.state === 'paused' ? 'PAUSIERT' : KIND_LABEL[state.session.kind];
+        label.textContent = state.state === 'paused' ? (KID ? 'Angehalten' : 'PAUSIERT')
+                                                     : KIND_LABEL[state.session.kind];
         var share = planned ? left / planned : 0;
         ring.setAttribute('stroke-dashoffset', (65.97 * (1 - share)).toFixed(2));
         ring.setAttribute('stroke', state.state === 'paused'
@@ -207,14 +217,18 @@ var Pomo = (function () {
         if (!box) { return; }
         overlaySession = alert.session_id || (state.session && state.session.id);
         var work = alert.kind === 'work';
-        document.getElementById('pomo-overlay-kind').textContent =
-            (KIND_LABEL[alert.kind] || 'PHASE') + ' FERTIG';
+        document.getElementById('pomo-overlay-kind').textContent = KID
+            ? (work ? 'Geschafft!' : 'Pause vorbei')
+            : (KIND_LABEL[alert.kind] || 'PHASE') + ' FERTIG';
         document.getElementById('pomo-overlay-title').textContent = alert.title;
         document.getElementById('pomo-overlay-body').textContent = alert.body;
-        box.querySelector('[data-act="next"]').textContent =
-            work ? 'PAUSE STARTEN' : 'ARBEIT STARTEN';
-        box.querySelector('[data-act="keep"]').textContent =
-            work ? 'WEITERARBEITEN' : 'NOCH NICHT';
+        box.querySelector('[data-act="next"]').textContent = KID
+            ? (work ? 'Pause machen' : "Los geht's!")
+            : (work ? 'PAUSE STARTEN' : 'ARBEIT STARTEN');
+        box.querySelector('[data-act="keep"]').textContent = KID
+            ? (work ? 'Noch weitermachen' : 'Noch nicht')
+            : (work ? 'WEITERARBEITEN' : 'NOCH NICHT');
+        box.querySelector('[data-act="done"]').textContent = KID ? 'Fertig' : 'FERTIG';
         document.getElementById('pomo-overlay-rating').hidden = !work;
         box.hidden = false;
     }
@@ -453,7 +467,8 @@ var Pomo = (function () {
         var el = document.createElement('div');
         el.className = 'toast';
         el.textContent = message;
-        document.body.appendChild(el);
+        // Im Kindermodus in #pomo-root, damit Farben und Stil der .kid-Regeln greifen.
+        (KID ? root : document.body).appendChild(el);
         setTimeout(function () { el.remove(); }, ms || 2600);
     }
 
@@ -479,6 +494,7 @@ var Pomo = (function () {
         clockAt: clockAt,
         toast: toast,
         kindLabel: function (kind) { return KIND_LABEL[kind] || kind; },
+        kid: KID,
         overLabel: overLabel,
         get state() { return state; }
     };

@@ -26,7 +26,18 @@
     var projectSelect = document.getElementById('project');
     var presetSelect = document.getElementById('preset');
 
-    var HEADLINES = {
+    // Kindermodus: einfache Worte statt Fachbegriffe (Einstellung kid_mode).
+    var KID = Pomo.kid;
+
+    var HEADLINES = KID ? {
+        idle: ['Bereit?', "Los geht's!"],
+        work: ['Jetzt', 'konzentrieren'],
+        short_break: ['Kurze', 'Pause'],
+        long_break: ['Große', 'Pause'],
+        over_work: ['Die Zeit', 'ist um!'],
+        over_break: ['Die Pause', 'ist vorbei'],
+        capped: ['Uhr', 'angehalten']
+    } : {
         idle: ['Bereit', 'wenn du es bist'],
         work: ['Tiefe', 'Konzentration'],
         short_break: ['Kurz', 'durchatmen'],
@@ -34,6 +45,30 @@
         over_work: ['Über die', 'Zeit'],
         over_break: ['Pause', 'überzogen'],
         capped: ['Uhr', 'angehalten']
+    };
+
+    var LABELS = KID ? {
+        start: "Los geht's!",
+        start_break: 'Erst Pause machen',
+        pause: 'Anhalten',
+        interrupt: 'Ich wurde gestört',
+        abort: 'Aufhören',
+        resume: 'Weiter',
+        finish_next_work: 'Geschafft! Pause machen',
+        finish_next_break: 'Weitermachen',
+        finish_work: 'Fertig',
+        finish_break: 'Pause beenden'
+    } : {
+        start: 'POMODORO STARTEN',
+        start_break: 'PAUSE STATT ARBEIT',
+        pause: 'PAUSIEREN',
+        interrupt: 'STÖRUNG',
+        abort: 'VERWERFEN',
+        resume: 'WEITER',
+        finish_next_work: 'FERTIG · PAUSE STARTEN',
+        finish_next_break: 'WEITERARBEITEN',
+        finish_work: 'NUR FERTIG',
+        finish_break: 'PAUSE BEENDEN'
     };
 
     function headlineKey(state) {
@@ -99,23 +134,23 @@
     function renderControls(state) {
         controls.innerHTML = '';
         if (state.state === 'idle') {
-            controls.appendChild(button('POMODORO STARTEN', 'start', 'primary'));
-            controls.appendChild(button('PAUSE STATT ARBEIT', 'start-break', 'quiet'));
+            controls.appendChild(button(LABELS.start, 'start', 'primary'));
+            controls.appendChild(button(LABELS.start_break, 'start-break', 'quiet'));
         } else if (state.state === 'running') {
-            controls.appendChild(button('PAUSIEREN', 'pause', 'primary'));
-            controls.appendChild(button('STÖRUNG', 'interrupt', 'ghost'));
-            controls.appendChild(button('VERWERFEN', 'abort', 'quiet'));
+            controls.appendChild(button(LABELS.pause, 'pause', 'primary'));
+            controls.appendChild(button(LABELS.interrupt, 'interrupt', 'ghost'));
+            controls.appendChild(button(LABELS.abort, 'abort', 'quiet'));
         } else if (state.state === 'paused') {
-            controls.appendChild(button('WEITER', 'resume', 'primary'));
-            controls.appendChild(button('VERWERFEN', 'abort', 'quiet'));
+            controls.appendChild(button(LABELS.resume, 'resume', 'primary'));
+            controls.appendChild(button(LABELS.abort, 'abort', 'quiet'));
         } else if (state.state === 'finished') {
             // Ueberzeit: Fertig ist der Hauptknopf. Die Pause danach hat ihre
             // normale Laenge und waechst nicht mit.
             var work = state.session && state.session.kind === 'work';
-            controls.appendChild(button(work ? 'FERTIG · PAUSE STARTEN' : 'WEITERARBEITEN',
+            controls.appendChild(button(work ? LABELS.finish_next_work : LABELS.finish_next_break,
                                         'finish-next', 'primary'));
-            controls.appendChild(button(work ? 'NUR FERTIG' : 'PAUSE BEENDEN', 'finish', ''));
-            if (work) { controls.appendChild(button('STÖRUNG', 'interrupt', 'ghost')); }
+            controls.appendChild(button(work ? LABELS.finish_work : LABELS.finish_break, 'finish', ''));
+            if (work) { controls.appendChild(button(LABELS.interrupt, 'interrupt', 'ghost')); }
         }
     }
 
@@ -131,8 +166,8 @@
     function renderIdle() {
         var minutes = plannedMinutes();
         clock.textContent = Pomo.mmss(minutes * 60);
-        clockSub.textContent = 'noch nicht gestartet';
-        phaseLine.textContent = 'BEREIT';
+        clockSub.textContent = KID ? 'Minuten' : 'noch nicht gestartet';
+        phaseLine.textContent = KID ? 'Bereit' : 'BEREIT';
         endsAt.textContent = '--:--';
         setArc(0);
         setOverArc(null);
@@ -158,20 +193,31 @@
         clock.textContent = '+' + Pomo.mmss(over);
         clock.classList.add('ot');
         clock.classList.toggle('stopped', stopped);
-        clockSub.textContent = stopped
-            ? 'angehalten · geplant ' + Pomo.mmss(planned)
-            : 'geplant ' + Pomo.mmss(planned) + ' · gesamt ' + Pomo.mmss(planned + over);
+        if (KID) {
+            clockSub.textContent = stopped ? 'angehalten' : 'extra';
+        } else {
+            clockSub.textContent = stopped
+                ? 'angehalten · geplant ' + Pomo.mmss(planned)
+                : 'geplant ' + Pomo.mmss(planned) + ' · gesamt ' + Pomo.mmss(planned + over);
+        }
         phaseLine.classList.add('ot');
-        phaseLine.textContent = (stopped ? 'ANGEHALTEN' : Pomo.overLabel(session.kind)) +
-            ' · ' + Pomo.kindLabel(session.kind) + ' · SITZUNG ' + (state.cycle_index + 1) +
-            (session.interruptions ? ' · ' + session.interruptions + ' STÖRUNGEN' : '');
+        phaseLine.textContent = KID
+            ? (stopped ? 'Angehalten' : Pomo.overLabel(session.kind))
+            : (stopped ? 'ANGEHALTEN' : Pomo.overLabel(session.kind)) +
+              ' · ' + Pomo.kindLabel(session.kind) + ' · SITZUNG ' + (state.cycle_index + 1) +
+              (session.interruptions ? ' · ' + session.interruptions + ' STÖRUNGEN' : '');
         endsLabel.textContent = 'GEPLANTES ENDE';
         endsAt.textContent = Pomo.clockAt(session.ends_at);
         setArc(1);
         knob.setAttribute('opacity', '0');
         setOverArc(planned ? over / planned : 0, stopped);
 
-        if (quote) {
+        if (quote && KID) {
+            quote.textContent = session.kind === 'work'
+                ? 'Super gemacht! Drück auf „Geschafft!“.'
+                : 'Ausgeruht? Dann weiter!';
+            quote.setAttribute('data-over', '1');
+        } else if (quote) {
             var step = session.overtime_reminder_seconds;
             var cap = session.overtime_cap_seconds;
             var parts = [];
@@ -216,11 +262,13 @@
 
         clock.textContent = Pomo.mmss(left);
         clockSub.textContent = state.state === 'paused'
-            ? 'pausiert'
+            ? (KID ? 'angehalten' : 'pausiert')
             : 'von ' + Math.round(session.planned_seconds / 60) + ' Minuten';
-        phaseLine.textContent = Pomo.kindLabel(session.kind) +
-            ' · SITZUNG ' + (state.cycle_index + 1) +
-            (session.interruptions ? ' · ' + session.interruptions + ' STÖRUNGEN' : '');
+        phaseLine.textContent = KID
+            ? (state.state === 'paused' ? 'Angehalten' : Pomo.kindLabel(session.kind))
+            : Pomo.kindLabel(session.kind) +
+              ' · SITZUNG ' + (state.cycle_index + 1) +
+              (session.interruptions ? ' · ' + session.interruptions + ' STÖRUNGEN' : '');
         endsAt.textContent = Pomo.clockAt(session.ends_at);
         setArc(session.planned_seconds ? left / session.planned_seconds : 0);
     });
@@ -244,7 +292,10 @@
         }
         if (act === 'interrupt') {
             Pomo.api('/api/pomodoro/interrupt').then(function (result) {
-                if (result.ok) { Pomo.toast('Störung notiert (' + result.interruptions + ')'); }
+                if (result.ok) {
+                    Pomo.toast(KID ? 'Okay, aufgeschrieben!'
+                                   : 'Störung notiert (' + result.interruptions + ')');
+                }
                 Pomo.refresh();
             });
             return;
@@ -270,13 +321,22 @@
         window.location.href = '/pomodoro?project=' + projectSelect.value;
     });
 
+    // Kindermodus: eigener, sichtbarer Knopf; dasselbe wie NEU.
+    var kidNew = document.getElementById('kid-new-project');
     var newProject = document.getElementById('new-project');
+    if (kidNew && newProject) {
+        kidNew.addEventListener('click', function () { newProject.click(); });
+    }
     if (newProject) {
         newProject.addEventListener('click', function () {
             var label = window.prompt('Wie heißt das Projekt?');
             if (!label) { return; }
             Pomo.api('/api/pomodoro/projects', { label: label }).then(function (result) {
-                if (result.ok) {
+                if (result.ok && KID) {
+                    // Gleich auswaehlen und auf der Uhr bleiben.
+                    document.cookie = 'pomo_project=' + result.project.id + ';path=/;max-age=31536000';
+                    window.location.href = '/pomodoro?project=' + result.project.id;
+                } else if (result.ok) {
                     window.location.href = '/pomodoro/projects?project=' + result.project.id;
                 } else {
                     Pomo.toast(result.reason || 'Ging nicht.');

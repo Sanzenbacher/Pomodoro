@@ -19,6 +19,8 @@ from html import escape
 
 from markupsafe import Markup
 
+from data import pomodoro_palette as palette_mod
+
 I1, I2, I3, I4 = "var(--i1)", "var(--i2)", "var(--i3)", "var(--i4)"
 BG = "var(--ib)"
 
@@ -169,6 +171,112 @@ ICONS = {
       <rect x="5" y="11" width="38" height="26" rx="3.5" fill="{I1}"/>
       <path d="M7 14 l17 13 l17 -13" stroke="{I3}" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
       <circle cx="40" cy="12" r="5" fill="{I4}"/>"""),
+
+    # ---- dazugekommen: Bewegung, Tiere, Schule, Freizeit (auch fuer Kinder)
+
+    "walk": ("Spazieren", f"""
+      <path d="M5 44 q9 -3 19 0 t19 0" stroke="{I2}" stroke-width="1.6" fill="none" stroke-dasharray="2 3" stroke-linecap="round"/>
+      <circle cx="27" cy="9" r="4.2" fill="{I3}"/>
+      <path d="M26 15.5 l-3 11.5 l-6 11 M23 27 l7 6 l2 9 M25 18.5 l-7 5 l-2 6 M25 18.5 l6 6 l5 1"
+            stroke="{I1}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"""),
+
+    "bike": ("Fahrrad", f"""
+      <circle cx="12" cy="32" r="7.5" stroke="{I3}" stroke-width="3" fill="none"/>
+      <circle cx="36" cy="32" r="7.5" stroke="{I3}" stroke-width="3" fill="none"/>
+      <path d="M12 32 L22 32 L32 19 L19 20 L22 32 M32 19 L36 32 M15.5 17.5 h7 M32 19 l1.5 -5 h4"
+            stroke="{I1}" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="22" cy="32" r="2" fill="{I2}"/>"""),
+
+    "swim": ("Schwimmen", f"""
+      <ellipse cx="25" cy="28" rx="10" ry="3.5" fill="{I1}"/>
+      <circle cx="14" cy="21" r="4.6" fill="{I3}"/>
+      <path d="M20 25 q8 -11 18 -4" stroke="{I1}" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <path d="M4 30 q5 -4 10 0 t10 0 t10 0 t10 0" stroke="{I2}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M4 38 q5 -4 10 0 t10 0 t10 0 t10 0" stroke="{I2}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".6"/>"""),
+
+    "ball": ("Ballsport", f"""
+      <circle cx="24" cy="24" r="16" fill="#fbfaf6" stroke="{I1}" stroke-width="1.4"/>
+      <path d="M24 17 l6.7 4.9 l-2.6 7.9 h-8.2 l-2.6 -7.9z" fill="{I1}"/>
+      <path d="M24 17 v-9 M30.7 21.9 l8.4 -2.7 M28.1 29.8 l5.2 7.1 M19.9 29.8 l-5.2 7.1 M17.3 21.9 l-8.4 -2.7"
+            stroke="{I1}" stroke-width="1.6"/>"""),
+
+    "dog": ("Hund", f"""
+      <path d="M12.5 17 q-7 2 -6 13 q5 1 8 -4z M35.5 17 q7 2 6 13 q-5 1 -8 -4z" fill="{I2}"/>
+      <ellipse cx="24" cy="26" rx="12" ry="11.5" fill="{I1}"/>
+      <ellipse cx="24" cy="31.5" rx="6.2" ry="4.8" fill="#fbf3e6"/>
+      <ellipse cx="24" cy="29" rx="2.6" ry="1.8" fill="#2b2118"/>
+      <circle cx="18.8" cy="23" r="1.9" fill="#2b2118"/><circle cx="29.2" cy="23" r="1.9" fill="#2b2118"/>
+      <path d="M24 30.5 v2.4 M21.4 33.8 q2.6 2 5.2 0" stroke="#2b2118" stroke-width="1.1" fill="none" stroke-linecap="round"/>"""),
+
+    "cat": ("Katze", f"""
+      <path d="M11 19 l2 -12 l8.5 7.5z M37 19 l-2 -12 l-8.5 7.5z" fill="{I1}"/>
+      <path d="M13.6 10 l1.4 6 l3.8 -1.2z M34.4 10 l-1.4 6 l-3.8 -1.2z" fill="{I2}"/>
+      <ellipse cx="24" cy="26.5" rx="13" ry="11.5" fill="{I1}"/>
+      <ellipse cx="19" cy="24.5" rx="1.9" ry="2.7" fill="{BG}"/><ellipse cx="29" cy="24.5" rx="1.9" ry="2.7" fill="{BG}"/>
+      <path d="M22.4 29.4 h3.2 l-1.6 1.9z" fill="{I2}"/>
+      <path d="M24 31.2 q-2 2.4 -4 1 M24 31.2 q2 2.4 4 1" stroke="{BG}" stroke-width="1" fill="none" stroke-linecap="round"/>
+      <path d="M16 29.5 h-9 M16 31.5 l-8 2.2 M32 29.5 h9 M32 31.5 l8 2.2" stroke="{I3}" stroke-width=".9" stroke-linecap="round"/>"""),
+
+    "school": ("Schule", f"""
+      <path d="M18 12 q0 -6 6 -6 q6 0 6 6" stroke="{I2}" stroke-width="2.4" fill="none"/>
+      <rect x="11" y="11" width="26" height="31" rx="7" fill="{I1}"/>
+      <path d="M15 17.5 h18" stroke="{I3}" stroke-width="1.4" opacity=".6" stroke-linecap="round"/>
+      <rect x="15" y="25" width="18" height="12" rx="3" fill="{I2}"/>
+      <path d="M15 29 h18" stroke="{I1}" stroke-width="1.2"/>
+      <rect x="22" y="27.5" width="4" height="3.2" rx="1" fill="{I3}"/>"""),
+
+    "math": ("Rechnen", f"""
+      <rect x="7" y="7" width="15" height="15" rx="4" fill="{I1}"/><rect x="26" y="7" width="15" height="15" rx="4" fill="{I2}"/>
+      <rect x="7" y="26" width="15" height="15" rx="4" fill="{I2}"/><rect x="26" y="26" width="15" height="15" rx="4" fill="{I1}"/>
+      <path d="M14.5 10.5 v8 M10.5 14.5 h8 M29.5 14.5 h8 M11.5 30.5 l6 6 M17.5 30.5 l-6 6 M29.5 31.5 h8 M29.5 35.5 h8"
+            stroke="{I3}" stroke-width="2.2" stroke-linecap="round"/>"""),
+
+    "language": ("Sprachen", f"""
+      <rect x="4" y="6" width="26" height="18" rx="4" fill="{I1}"/><path d="M9 23 v8 l7 -8z" fill="{I1}"/>
+      <rect x="18" y="20" width="26" height="17" rx="4" fill="{I2}"/><path d="M39 36 v7 l-7 -7z" fill="{I2}"/>
+      <text x="17" y="15.5" text-anchor="middle" dominant-baseline="central" font-family="Georgia, serif"
+            font-weight="bold" font-size="12" fill="{I3}">A</text>
+      <text x="31" y="28.8" text-anchor="middle" dominant-baseline="central" font-family="Georgia, serif"
+            font-weight="bold" font-size="11" fill="{BG}">Hi</text>"""),
+
+    "puzzle": ("Rätsel", f"""
+      <path d="M10 14 h8 a4 4 0 1 1 8 0 h8 v8 a4 4 0 1 1 0 8 v8 h-8 a4 4 0 1 0 -8 0 h-8 v-8 a4 4 0 1 0 0 -8z" fill="{I1}"/>"""),
+
+    "blocks": ("Bauen", f"""
+      <g fill="{I1}"><rect x="6" y="28" width="16" height="13" rx="2"/><rect x="9" y="25.5" width="4" height="3" rx="1"/><rect x="15" y="25.5" width="4" height="3" rx="1"/></g>
+      <g fill="{I2}"><rect x="26" y="28" width="16" height="13" rx="2"/><rect x="29" y="25.5" width="4" height="3" rx="1"/><rect x="35" y="25.5" width="4" height="3" rx="1"/></g>
+      <g fill="{I4}"><rect x="15" y="13" width="18" height="14" rx="2"/><rect x="18" y="10.5" width="4" height="3" rx="1"/><rect x="26" y="10.5" width="4" height="3" rx="1"/></g>"""),
+
+    "cook": ("Kochen & Backen", f"""
+      <path d="M17 8 q-3 4 0 7 M24 6 q-3 4 0 7 M31 8 q-3 4 0 7" stroke="{I2}" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <path d="M9 27 h-4 M39 27 h4" stroke="{I1}" stroke-width="3" stroke-linecap="round"/>
+      <path d="M9 23 h30 v12 a6 6 0 0 1 -6 6 h-18 a6 6 0 0 1 -6 -6z" fill="{I1}"/>
+      <rect x="6" y="19" width="36" height="4" rx="2" fill="{I3}"/>
+      <rect x="21" y="15.5" width="6" height="4" rx="1.5" fill="{I3}"/>"""),
+
+    "piano": ("Klavier", f"""
+      <rect x="6" y="12" width="36" height="26" rx="3" fill="#fbfaf6" stroke="{I1}" stroke-width="1"/>
+      <path d="M13.2 13 v25 M20.4 13 v25 M27.6 13 v25 M34.8 13 v25" stroke="#2b2118" stroke-width=".8" opacity=".5"/>
+      <g fill="#2b2118"><rect x="11" y="12" width="4.4" height="15" rx="1"/><rect x="18.2" y="12" width="4.4" height="15" rx="1"/><rect x="32.6" y="12" width="4.4" height="15" rx="1"/></g>
+      <rect x="6" y="9" width="36" height="5" rx="2" fill="{I1}"/>"""),
+
+    "heart": ("Familie & Freunde", f"""
+      <path d="M24 40 c-9 -6 -17 -12 -17 -20 a8.5 8.5 0 0 1 17 -3 a8.5 8.5 0 0 1 17 3 c0 8 -8 14 -17 20z" fill="{I1}"/>
+      <ellipse cx="15" cy="17" rx="3" ry="2" fill="{I3}" opacity=".4" transform="rotate(-30 15 17)"/>"""),
+
+    "flask": ("Forschen", f"""
+      <path d="M15.5 28 h17 l6 10.5 a1.5 1.5 0 0 1 -1.3 2.2 h-26.4 a1.5 1.5 0 0 1 -1.3 -2.2z" fill="{I1}"/>
+      <path d="M19 6 h10 M21 6 v12 l-11 19 a3 3 0 0 0 2.6 4.5 h22.8 a3 3 0 0 0 2.6 -4.5 l-11 -19 v-12"
+            stroke="{I3}" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="22" cy="34" r="1.7" fill="{I3}"/><circle cx="27" cy="31" r="1.1" fill="{I3}"/><circle cx="27" cy="37" r="1" fill="{I2}"/>"""),
+
+    "moon": ("Entspannen", f"""
+      <path d="M29 7 a17 17 0 1 0 12 28 a14 14 0 1 1 -12 -28z" fill="{I2}"/>
+      <g fill="{I3}"><circle cx="36" cy="11" r="1.4"/><circle cx="41" cy="19" r="1"/><circle cx="32" cy="18" r=".9"/></g>"""),
+
+    "star": ("Stern", f"""
+      <path d="M24 6 l5.3 11.2 l12.2 1.5 l-9 8.4 l2.3 12.1 l-10.8 -6 l-10.8 6 l2.3 -12.1 l-9 -8.4 l12.2 -1.5z" fill="{I2}"/>
+      <path d="M24 12 l3 6.4" stroke="{I3}" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>"""),
 }
 
 #: Erraten aus dem Projektnamen -- erstes Muster gewinnt.
@@ -179,6 +287,23 @@ GUESS = (
     (r"schwarm|swarm|lumina|gl[uü]hw", "swarm"),
     (r"steuer|ablage|finanz|tax|buchhalt|rechnung", "tax"),
     (r"ohne projekt", "tomato"),
+    (r"spazier|wander|gassi", "walk"),
+    (r"fahrrad|radfahr|radtour|bike|velo", "bike"),
+    (r"schwimm|swim|baden", "swim"),
+    (r"ball\b|ballsport|tennis|basket|volley", "ball"),
+    (r"hund|dog|welpe", "dog"),
+    (r"katze|kater|cat\b", "cat"),
+    (r"schule|hausaufg|homework|school", "school"),
+    (r"mathe|rechnen|math|einmaleins", "math"),
+    (r"sprach|englisch|franz(ö|oe)s|spanisch|vokabel|language", "language"),
+    (r"r(ä|ae)tsel|puzzle|knobel", "puzzle"),
+    (r"lego|bauen|basteln|build", "blocks"),
+    (r"kochen|backen\b|cook|bake\b|k(ü|ue)che", "cook"),
+    (r"klavier|piano", "piano"),
+    (r"famili|freund|family|friend", "heart"),
+    (r"forsch|experiment|chemie|physik|biologie|science", "flask"),
+    (r"entspann|schlaf|relax|medit|ruhe", "moon"),
+    (r"stern|star\b|belohn", "star"),
     (r"code|dev|program|software|python|web", "code"),
     (r"spiel|game|unreal|unity", "gamepad"),
     (r"buch|book|lesen|lern|studi|kurs", "book"),
@@ -220,6 +345,31 @@ def _monogram(label):
             f'fill="{I1}">{letter}</text>')
 
 
+#: Auswahl fuer die Symbolfarbe und den Kachelgrund (Projektseite).
+SYMBOL_COLORS = ("#ff5a3c", "#f59e0b", "#facc15", "#22c55e", "#13805c", "#06b6d4",
+                 "#3b82f6", "#6c7bff", "#a855f7", "#ec4899", "#8b5a2b", "#2b2118")
+TILE_COLORS = ("#151020", "#2b2118", "#ffffff", "#fff1d6", "#e3f7e9", "#e6e9ff",
+               "#fde2e4", "#fef3c7")
+
+
+def icon_palette(pal, icon_color=None, icon_bg=None):
+    """Palette fuer das Symbol: die des Projekts, mit eigener Symbolfarbe
+    und eigenem Kachelgrund, falls gewaehlt. Aus der Symbolfarbe folgen ein
+    hellerer Zweitakzent und ein dunklerer dritter; die helle "Schrift"-Farbe
+    kippt auf dunkel, wenn der Grund hell ist."""
+    out = dict(pal or {})
+    if icon_color:
+        out["a1"] = icon_color
+        out["a2"] = palette_mod.mix(icon_color, "#ffffff", .45)
+        out["a3"] = palette_mod.mix(icon_color, "#000000", .3)
+    if icon_bg:
+        out["bg"] = icon_bg
+        ink = out.get("ink", "#f4ece4")
+        if palette_mod.contrast(ink, icon_bg) < 3:
+            out["ink"] = "#2b2118" if palette_mod.contrast("#2b2118", icon_bg) >= 3 else "#ffffff"
+    return out
+
+
 def svg(key, label="", palette=None, size=48, cls="picon"):
     """Fertige Kachel als SVG-Markup."""
     pal = palette or {}
@@ -237,4 +387,5 @@ def for_project(view, size=48, cls="picon"):
     """Icon fuer ein Projekt aus projects.view()."""
     if not view:
         return svg("tomato", "", None, size, cls)
-    return svg(view.get("icon"), view.get("label"), view.get("palette"), size, cls)
+    return svg(view.get("icon"), view.get("label"),
+               view.get("icon_palette") or view.get("palette"), size, cls)

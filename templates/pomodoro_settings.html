@@ -2,21 +2,24 @@
 {% block title %}Einstellungen{% endblock %}
 
 {% block content %}
+{#- Kindermodus: nur Kindermodus, Tagesziel und Bewegung im Garten. Der Rest
+    bleibt im DOM (pomodoro_settings.js spricht ihn an), aber ausgeblendet. #}
+{% set kid = settings.kid_mode == 1 %}
 <div class="wrap">
 
   <div class="page-head">
     <div>
-      <div class="eyebrow">EINSTELLUNGEN</div>
-      <div class="cg page-title">Dein <em style="font-style: italic;">Rhythmus</em></div>
+      <div class="eyebrow">{{ 'Einstellungen' if kid else 'EINSTELLUNGEN' }}</div>
+      <div class="cg page-title">{% if kid %}Mach es <em>dir passend</em>{% else %}Dein <em style="font-style: italic;">Rhythmus</em>{% endif %}</div>
     </div>
     <div class="hand" style="font-size: 19px; color: var(--pomo-muted);">
-      Änderungen gelten sofort — kein Neustart.
+      {{ 'Alles wird sofort gespeichert.' if kid else 'Änderungen gelten sofort — kein Neustart.' }}
     </div>
   </div>
 
   <!-- Profil (KONZEPT-PROFILE.md, 6): jeder mit eigenen Projekten, eigenem
        Biotop und eigenen Einstellungen. Alles darunter gilt fuer den aktiven. -->
-  <div class="card profiles-card" id="profile" style="margin-top: 26px;">
+  <div class="card profiles-card" id="profile" style="margin-top: 26px;" {{ 'hidden' if kid }}>
     <h3>PROFILE</h3>
     <div class="note" style="margin-top: 6px;">
       Jedes Profil hat eigene Projekte, ein eigenes Journal, ein eigenes Biotop
@@ -44,20 +47,37 @@
     </div>
   </div>
 
-  <div class="settings-for cg" style="margin-top: 30px;">
+  <div class="settings-for cg" style="margin-top: 30px;" {{ 'hidden' if kid }}>
     Einstellungen für <em>{{ current_profile.name }}</em>
   </div>
 
+  <!-- Kindermodus: hell, verspielt, wenige Zahlen, einfache Worte. -->
+  <div class="card kid-card" style="margin-top: {{ '26px' if kid else '14px' }};">
+    <h3>{{ 'Kindermodus' if kid else 'KINDERMODUS' }}</h3>
+    <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 12px;">
+      {% if kid %}
+      <label class="switch"><input type="checkbox" id="kid-mode" checked> Kindermodus für {{ current_profile.name }}</label>
+      <span class="note">Ausschalten zeigt alle Einstellungen für Erwachsene: Profile, Zeiten,
+        Tagesbeginn und mehr.</span>
+      {% else %}
+      <label class="switch"><input type="checkbox" id="kid-mode" {{ 'checked' if settings.kid_mode }}> KINDERMODUS FÜR {{ current_profile.name | upper }}</label>
+      <span class="note">Helle Farben, große Knöpfe, einfache Worte. Die Uhr zeigt nur noch
+        Tomaten statt Zahlen und Diagramme. Journal und Statistik verschwinden aus dem Menü.</span>
+      {% endif %}
+    </div>
+  </div>
+
   <!-- Tagesziel und Tagesbeginn -->
-  <div class="grid split" style="margin-top: 14px;">
+  <div class="grid {{ '' if kid else 'split' }}" style="margin-top: 14px;">
 
     <div class="card">
-      <h3>TAGESZIEL</h3>
+      <h3>{{ 'Deine Tomaten' if kid else 'TAGESZIEL' }}</h3>
       <div class="note" style="margin-top: 6px;">
-        Wie viele Pomodoros willst du an einem Arbeitstag schaffen?
+        {{ 'Wie viele Tomaten willst du am Tag schaffen?' if kid else 'Wie viele Pomodoros willst du an einem Arbeitstag schaffen?' }}
       </div>
 
-      <div class="goal-dots" id="goal-dots" style="width: auto; margin: 18px 0 16px;"></div>
+      <div class="goal-dots" id="goal-dots" style="width: auto; margin: 18px 0 16px;"
+           {% if kid %}data-done="{{ summary.pomodoros_today }}"{% endif %}></div>
 
       <div style="display: flex; align-items: center; gap: 18px;">
         <input type="range" id="goal-range"
@@ -70,17 +90,18 @@
                  max="{{ spec.daily_goal_pomodoros.max }}"
                  value="{{ settings.daily_goal_pomodoros }}"
                  style="width: 64px; text-align: right; font-size: 20px;">
-          <span class="label">POMODOROS</span>
+          <span class="label">{{ 'Tomaten' if kid else 'POMODOROS' }}</span>
         </div>
       </div>
 
       <div class="note" style="margin-top: 14px;">
-        Heute geschafft: <span class="mono" style="color: var(--pomo-a2);">{{ summary.pomodoros_today }}</span>.
+        Heute geschafft: <span class="mono" style="color: var(--pomo-a2);">{{ summary.pomodoros_today }}</span>{{ '' if kid else '.' }}
+        {%- if kid %} 🍅<br>{% endif %}
         <span id="goal-hint"></span>
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" {{ 'hidden' if kid }}>
       <h3>TAGESBEGINN</h3>
       <div class="note" style="margin-top: 6px;">
         Ab wann zählt ein neuer Tag? Ohne diesen Versatz zerreißt jede
@@ -106,7 +127,7 @@
   </div>
 
   <!-- Ueberzeit: Nach dem Ablauf zaehlt die Uhr weiter, bis Fertig. -->
-  <div class="card" style="margin-top: 16px;">
+  <div class="card" style="margin-top: 16px;" {{ 'hidden' if kid }}>
     <h3>ÜBERZEIT</h3>
     <div class="note" style="margin-top: 6px;">
       Läuft eine Phase ab, zählt die Uhr aufwärts weiter, bis du auf
@@ -144,13 +165,13 @@
 
   <!-- Hintergrund: das Biotop des Monats hinter jeder Seite (KONZEPT.md, Abschnitt 13). -->
   <div class="card" style="margin-top: 16px;">
-    <h3>HINTERGRUND · BIOTOP</h3>
-    <div class="note" style="margin-top: 6px;">
+    <h3>{{ 'Dein Garten im Hintergrund' if kid else 'HINTERGRUND · BIOTOP' }}</h3>
+    <div class="note" style="margin-top: 6px;" {{ 'hidden' if kid }}>
       Hinter jeder Seite wächst der <a href="/pomodoro/biotop" style="color: var(--pomo-a2);">Garten oder Wald</a>
       des Monats. Die Änderungen siehst du sofort hier im Hintergrund.
     </div>
 
-    <div class="grid split" style="margin-top: 18px; gap: 40px;">
+    <div class="grid split" style="margin-top: 18px; gap: 40px;" {{ 'hidden' if kid }}>
       <div>
         <div style="display: flex; align-items: center; gap: 18px;">
           <input type="range" id="bio-dim" min="{{ spec.biotop_dim.min }}" max="{{ spec.biotop_dim.max }}"
@@ -171,7 +192,7 @@
         </div>
       </div>
     </div>
-    <div class="grid split" style="margin-top: 18px; gap: 40px;">
+    <div class="grid split" style="margin-top: 18px; gap: 40px;" {{ 'hidden' if kid }}>
       <div>
         <div style="display: flex; align-items: center; gap: 18px;">
           <input type="range" id="bio-cards" min="{{ spec.biotop_cards.min }}" max="{{ spec.biotop_cards.max }}"
@@ -185,12 +206,18 @@
       </div>
     </div>
     <div style="margin-top: 18px;">
+      {% if kid %}
+      <label class="switch"><input type="checkbox" id="bio-anim" {{ 'checked' if settings.biotop_anim }}> Tiere und Pflanzen bewegen sich</label>
+      <span class="note" style="margin-left: 12px;">Aus: Der Garten steht still.</span>
+      {% else %}
       <label class="switch"><input type="checkbox" id="bio-anim" {{ 'checked' if settings.biotop_anim }}> ANIMATIONEN</label>
       <span class="note" style="margin-left: 12px;">Aus: Das Biotop bleibt ein ruhiges Standbild.</span>
+      {% endif %}
     </div>
   </div>
 
   <!-- Presets -->
+  <div {{ 'hidden' if kid }}>
   <div class="page-head" style="margin-top: 38px;">
     <div>
       <div class="eyebrow">PHASENLÄNGEN</div>
@@ -209,6 +236,7 @@
 
   <div class="note" style="margin-top: 22px;">
     Das Standard-Preset ist beim Start vorausgewählt und lässt sich nicht löschen.
+  </div>
   </div>
 </div>
 

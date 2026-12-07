@@ -227,7 +227,7 @@ def timeline(days=14):
             continue
         minutes = round((row["actual_seconds"] or 0) / 60)
         moment = pomo.parse(row["started_at"])
-        place(moment, {"type": "pomodoro", "clock": _clock(moment, minutes),
+        place(moment, {"type": "pomodoro", "id": row["id"], "clock": _clock(moment, minutes),
                        "label": row["project_label"] or "Ohne Projekt",
                        "project_id": row["project_id"], "minutes": minutes, "rating": row["focus_rating"],
                        "manual": row["preset_id"] is None, "note": row["note"]})

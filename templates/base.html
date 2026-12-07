@@ -1,3 +1,6 @@
+{#- Kindermodus (Einstellung kid_mode, je Profil): hell, verspielt, wenige
+    Zahlen, einfache Worte. Die Farben ersetzt pomodoro.css ueber #pomo-root.kid. #}
+{%- set kid = settings is defined and settings.kid_mode == 1 -%}
 <!doctype html>
 <html lang="de">
 <head>
@@ -6,6 +9,7 @@
 <title>{% block title %}Pomodoro{% endblock %} · GameDev Tools</title>
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Playfair+Display:ital,wght@0,400;0,500;1,400&family=Spectral:ital,wght@0,300;0,400;1,300&family=Jost:wght@300;400;500&family=Caveat:wght@500;600&display=swap">
+{% if kid %}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap">{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/pomodoro.css') }}">
 
 {#
@@ -22,7 +26,7 @@
 </head>
 
 <body>
-<div id="pomo-root" data-project="{{ project.id if project else '' }}"
+<div id="pomo-root" class="{{ 'kid' if kid }}" data-project="{{ project.id if project else '' }}"
      style="--pomo-card-alpha: {{ settings.biotop_cards if biotop_bg else 100 }}%">
 
   {#
@@ -38,13 +42,15 @@
   {% if project and project.has_image and config.project_image_veil %}
     <div class="veil" style="background-image: url('{{ url_for('pomodoro.media', name=project.veil) }}'); opacity: {{ settings.biotop_veil / 100 }}"></div>
   {% endif %}
-  {% if biotop_bg or (project and project.has_image and config.project_image_veil) %}
+  {% if not kid and (biotop_bg or (project and project.has_image and config.project_image_veil)) %}
     <div class="scrim"></div>
   {% endif %}
+  {% if not kid %}
   <svg class="grain" aria-hidden="true">
     <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3"></feTurbulence></filter>
     <rect width="100%" height="100%" filter="url(#grain)"></rect>
   </svg>
+  {% endif %}
 
   {#
     Statt der Sidebar aus dem Hauptkonzept traegt eine schmale Kopfleiste
@@ -56,6 +62,15 @@
       <span class="cg">GameDev</span><span class="atelier">ATELIER</span>
     </a>
 
+    {% if kid %}
+    <nav>
+      <a href="/pomodoro" class="{{ 'on' if active == 'timer' }}"><span class="ni">🍅</span> <span class="nl">Uhr</span></a>
+      <a href="/pomodoro/journal" class="{{ 'on' if active == 'journal' }}"><span class="ni">✏️</span> <span class="nl">Eintragen</span></a>
+      <a href="/pomodoro/biotop" class="{{ 'on' if active == 'biotop' }}"><span class="ni">🌱</span> <span class="nl">Mein Garten</span></a>
+      <a href="/pomodoro/projects" class="{{ 'on' if active == 'projects' }}"><span class="ni">🎨</span> <span class="nl">Projekte</span></a>
+      <a href="/pomodoro/settings" class="{{ 'on' if active == 'settings' }}"><span class="ni">⚙️</span> <span class="nl">Einstellungen</span></a>
+    </nav>
+    {% else %}
     <nav>
       <a href="/pomodoro" class="{{ 'on' if active == 'timer' }}">TIMER</a>
       <a href="/pomodoro/journal" class="{{ 'on' if active == 'journal' }}">JOURNAL</a>
@@ -64,6 +79,7 @@
       <a href="/pomodoro/projects" class="{{ 'on' if active == 'projects' }}">PROJEKTE</a>
       <a href="/pomodoro/settings" class="{{ 'on' if active == 'settings' }}">EINSTELLUNGEN</a>
     </nav>
+    {% endif %}
 
     <div class="spacer"></div>
 
@@ -124,9 +140,9 @@
         <button class="btn quiet" data-act="done">FERTIG</button>
       </div>
       <div class="rating" id="pomo-overlay-rating">
-        <span class="label">WIE WAR DER FOKUS?</span>
+        <span class="label">{{ 'Wie gut konntest du dich konzentrieren?' if kid else 'WIE WAR DER FOKUS?' }}</span>
         <div class="stars">
-          {% for i in range(1, 6) %}<button data-rating="{{ i }}">{{ i }}</button>{% endfor %}
+          {% for i in range(1, 6) %}<button data-rating="{{ i }}" aria-label="{{ i }}">{{ '★' if kid else i }}</button>{% endfor %}
         </div>
       </div>
     </div>
@@ -145,21 +161,21 @@
         <span class="ot" id="pomo-overtime-plus">+ <span id="pomo-overtime-over">0:00</span></span>
       </div>
       <div id="pomo-overtime-why">
-        <div class="hand">Warum überzogen?</div>
+        <div class="hand">{{ 'Warum hast du länger gemacht?' if kid else 'Warum überzogen?' }}</div>
         <div class="chips">
-          <button class="chip" data-reason="flow">Im Flow</button>
-          <button class="chip" data-reason="unnoticed">Nicht bemerkt</button>
-          <button class="chip" data-reason="finishing">Musste fertig werden</button>
+          <button class="chip" data-reason="flow">{{ 'Es hat Spaß gemacht' if kid else 'Im Flow' }}</button>
+          <button class="chip" data-reason="unnoticed">{{ 'Nicht gemerkt' if kid else 'Nicht bemerkt' }}</button>
+          <button class="chip" data-reason="finishing">{{ 'Wollte es fertig machen' if kid else 'Musste fertig werden' }}</button>
         </div>
       </div>
       <div class="rating">
-        <span class="label">WIE WAR DER FOKUS?</span>
+        <span class="label">{{ 'Wie gut konntest du dich konzentrieren?' if kid else 'WIE WAR DER FOKUS?' }}</span>
         <div class="stars">
-          {% for i in range(1, 6) %}<button data-rating="{{ i }}">{{ i }}</button>{% endfor %}
+          {% for i in range(1, 6) %}<button data-rating="{{ i }}" aria-label="{{ i }}">{{ '★' if kid else i }}</button>{% endfor %}
         </div>
       </div>
       <div class="overlay-actions">
-        <button class="btn quiet" data-act="close">SCHLIESSEN</button>
+        <button class="btn quiet" data-act="close">{{ 'Schließen' if kid else 'SCHLIESSEN' }}</button>
       </div>
     </div>
   </div>

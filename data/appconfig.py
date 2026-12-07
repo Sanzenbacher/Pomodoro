@@ -72,6 +72,8 @@ if os.environ.get("POMODORO_MODE"):
     CONFIG["server"]["mode"] = os.environ["POMODORO_MODE"]
 if os.environ.get("POMODORO_STORAGE"):
     CONFIG["server"]["storage"] = os.environ["POMODORO_STORAGE"]
+if os.environ.get("POMODORO_HOST"):
+    CONFIG["server"]["host"] = os.environ["POMODORO_HOST"]
 if os.environ.get("POMODORO_PORT"):
     CONFIG["server"]["port"] = int(os.environ["POMODORO_PORT"])
 if os.environ.get("POMODORO_KEY_DIR"):

@@ -88,6 +88,18 @@ def _setup_hosted(app):
                     pomodoro.init_db()
 
 
+def _lan_address():
+    """Die Adresse dieses Rechners im WLAN, ohne etwas zu senden: Ein UDP-
+    Socket waehlt nur die Route, verbunden wird nichts."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("10.255.255.255", 1))
+            return probe.getsockname()[0]
+    except OSError:
+        return None
+
+
 def main():
     args = sys.argv[1:]
     page = "/pomodoro"
@@ -95,11 +107,14 @@ def main():
         page = args[args.index("--page") + 1]
 
     host, port = server_address()
-    url = "http://%s:%d%s" % (host, port, page)
+    # 0.0.0.0 = auch im WLAN erreichbar (iPad, Handy). Der eigene Browser
+    # oeffnet trotzdem localhost; die Netzadresse steht in der Konsole.
+    local_host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
+    url = "http://%s:%d%s" % (local_host, port, page)
     # Vor create_app: Eine zweite Instanz wuerde sonst Daten umziehen,
     # waehrend die erste noch in die alte Datenbank schreibt -- und
     # danach ohnehin am belegten Port scheitern.
-    if server_running(host, port):
+    if server_running(local_host, port):
         print("Pomodoro laeuft schon auf http://%s:%d -- erst beenden." % (host, port))
         sys.exit(1)
     try:
@@ -136,6 +151,10 @@ def main():
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()
 
     print("Pomodoro laeuft auf %s" % url)
+    if local_host != host:
+        lan = _lan_address()
+        if lan:
+            print("Im WLAN (iPad, Handy): http://%s:%d/pomodoro" % (lan, port))
     app.run(host=host, port=port, debug="--debug" in args, use_reloader=False)
 
 
