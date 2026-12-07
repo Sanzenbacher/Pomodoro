@@ -166,9 +166,9 @@
           {% endif %}
           <div class="hint">
             <div>{{ 'Bild hierher ziehen oder klicken' if kid else 'BILD HIERHER ZIEHEN' }}</div>
-            <div style="letter-spacing: .1em; opacity: .7;">PNG · JPG · WEBP · bis 8 MB</div>
+            <div style="letter-spacing: .1em; opacity: .7;">{{ 'Jedes Foto geht – wird automatisch verkleinert' if kid else 'PNG · JPG · WEBP · HEIC · WIRD VERKLEINERT' }}</div>
           </div>
-          <input type="file" id="file" accept="image/png,image/jpeg,image/webp" hidden>
+          <input type="file" id="file" accept="image/*" hidden>
         </div>
         <div class="note" id="fileline" style="font-size: 10.5px; color: var(--pomo-muted); margin-top: 8px;" {{ 'hidden' if kid }}>
           {% if project.has_image %}{{ project.image }}{% else %}Kein Bild — die Farben kommen aus der Leitfarbe.{% endif %}

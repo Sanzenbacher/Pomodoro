@@ -1056,8 +1056,20 @@ input[type=range]::-webkit-slider-thumb {
 /* Der Ring waechst nicht ueber die Breite hinaus. */
 .ring-svg { width: 100%; height: 100%; }
 
-/* iPad hochkant und kleiner: Karten untereinander, mittig und gleich breit. */
-@media (max-width: 1180px) {
+/* iPad (hoch und quer): Uhr links, Projektwahl rechts daneben. Der Ring
+   wird etwas kleiner, damit beide Karten nebeneinander passen. */
+@media (min-width: 761px) and (max-width: 1180px) {
+  .kid .stage { flex-direction: row; flex-wrap: nowrap; align-items: flex-start; justify-content: center; padding: 24px 18px; gap: 18px; }
+  .kid .timer-pane { flex: 1 1 auto; width: auto; min-width: 0; max-width: 640px; padding: 26px 20px; }
+  .kid .stats-pane { flex: 0 0 280px; width: auto; padding: 22px 18px; }
+  .kid .headline { font-size: 40px; }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .kid .ring { width: 290px; height: 290px; }
+  .kid .ring-time { font-size: 74px; }
+}
+/* Handy: Karten untereinander, mittig und gleich breit. */
+@media (max-width: 760px) {
   .kid .stage { flex-direction: column; align-items: center; }
   .kid .timer-pane, .kid .stats-pane { width: 100%; max-width: 720px; flex: none; }
 }
@@ -1154,4 +1166,21 @@ input[type=range]::-webkit-slider-thumb {
   .kid-log-project { font-size: 13px; padding: 10px 4px; }
   .kid-log-chip { font-size: 16px; padding: 8px 13px; }
   .kid-log-go .btn { width: 100%; }
+}
+
+/* iPad quer: Menue ohne Umbruch, Uhr flacher, damit alles ohne Scrollen passt. */
+.kid .topbar nav a { white-space: nowrap; }
+@media (min-width: 901px) and (max-width: 1180px) {
+  .kid .topbar { gap: 18px; padding: 12px 22px; }
+  .kid .topbar nav { gap: 4px; }
+  .kid .topbar nav a { font-size: 16px; padding: 6px 11px; }
+}
+@media (min-width: 761px) and (max-height: 900px) and (orientation: landscape) {
+  .kid .stage { padding-top: 16px; }
+  .kid .timer-pane { padding: 16px 20px 18px; }
+  .kid .headline { font-size: 34px; }
+  .kid .ring-row { margin-top: 10px; gap: 12px; }
+  .kid .ring { width: 260px; height: 260px; }
+  .kid .ring-time { font-size: 68px; }
+  .kid .controls { margin-top: 16px; }
 }

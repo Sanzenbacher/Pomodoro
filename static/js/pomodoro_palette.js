@@ -19,6 +19,9 @@ var PomoPalette = (function () {
        andere Leitfarbe. Dasselbe Bild muss immer dieselbe Palette ergeben. */
     var SAMPLE_W = 160, SAMPLE_H = 100;
     var THUMB_W = 160, VEIL_W = 1280;
+    // Gespeichertes Bild: laengste Seite hoechstens so gross, als WebP.
+    // Ein Handyfoto (4000 px, mehrere MB) wird so zu wenigen hundert KB.
+    var FULL_MAX = 1600, FULL_QUALITY = 0.85;
     var LOW_CHROMA = 0.035;
 
     function srgbToLin(c) {
@@ -193,21 +196,63 @@ var PomoPalette = (function () {
 
             return {
                 seeds: seeds,
-                thumb: thumb.toDataURL('image/webp', 0.85),
-                veil: veil.toDataURL('image/webp', 0.8),
+                thumb: dataUrl(thumb, 0.85),
+                veil: dataUrl(veil, 0.8),
+                image: image,
                 width: image.naturalWidth,
                 height: image.naturalHeight
             };
         });
     }
 
+    /* WebP, wo der Browser es schreiben kann. Safari auf iPad und iPhone
+       liefert statt WebP stillschweigend PNG -- dann JPEG, das ist dort
+       ebenso klein. */
+    function dataUrl(canvas, quality) {
+        var url = canvas.toDataURL('image/webp', quality);
+        return url.indexOf('data:image/webp') === 0 ? url : canvas.toDataURL('image/jpeg', quality);
+    }
+
+    function dataBlob(url) {
+        var parts = url.split(','), bytes = atob(parts[1]), out = new Uint8Array(bytes.length);
+        for (var i = 0; i < bytes.length; i++) { out[i] = bytes.charCodeAt(i); }
+        return new Blob([out], { type: parts[0].slice(5).split(';')[0] });
+    }
+
+    function toBlob(canvas, type, quality) {
+        return new Promise(function (resolve) { canvas.toBlob(resolve, type, quality); });
+    }
+
+    /* Das gespeicherte Bild: auf FULL_MAX verkleinert, als WebP (sonst JPEG).
+       Ein Original, das schon klein genug und kleiner als das Ergebnis ist,
+       bleibt, wie es ist -- ein winziges PNG-Logo wird nicht groesser. */
+    function shrink(file, image) {
+        var w = image.naturalWidth, h = image.naturalHeight;
+        var k = Math.min(1, FULL_MAX / Math.max(w, h));
+        var canvas = draw(image, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+        return toBlob(canvas, 'image/webp', FULL_QUALITY).then(function (blob) {
+            if (blob && blob.type === 'image/webp') { return blob; }
+            return toBlob(canvas, 'image/jpeg', FULL_QUALITY);
+        }).then(function (blob) {
+            var keep = k === 1 && /^image\/(png|jpeg|webp)$/.test(file.type) && (!blob || file.size <= blob.size);
+            return keep || !blob ? file : blob;
+        });
+    }
+
     function upload(projectId, file) {
-        return analyse(file).then(function (result) {
+        var result;
+        return analyse(file).then(function (found) {
+            result = found;
+            return shrink(file, found.image);
+        }).then(function (small) {
             var form = new FormData();
-            form.append('image', file);
+            var ext = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' }[small.type] || 'img';
+            form.append('image', small, 'bild.' + ext);
             form.append('seeds', JSON.stringify(result.seeds));
-            form.append('thumb', result.thumb);
-            form.append('veil', result.veil);
+            // Als Dateien, nicht als Text: Textfelder sind auf 500 KB
+            // begrenzt, ein detailreicher Schleier liegt darueber.
+            form.append('thumb', dataBlob(result.thumb), 'thumb');
+            form.append('veil', dataBlob(result.veil), 'veil');
             return fetch('/api/pomodoro/projects/' + projectId + '/image',
                          { method: 'POST', body: form }).then(function (r) {
                 return r.json();

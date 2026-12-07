@@ -618,6 +618,14 @@ def api_project_delete(project_id):
     return jsonify(result)
 
 
+def _upload_part(name):
+    """Verkleinerung als (MIME, Bytes): als Datei, frueher als data:-URL."""
+    part = request.files.get(name)
+    if part:
+        return part.mimetype, part.read()
+    return projects.decode_data_url(request.form.get(name))
+
+
 @bp.route("/api/pomodoro/projects/<int:project_id>/image", methods=["POST"])
 def api_project_image(project_id):
     """Der Browser schickt Bild, Miniaturen und die gefundenen Farbtoene
@@ -629,8 +637,7 @@ def api_project_image(project_id):
         seeds = json.loads(request.form.get("seeds") or "{}")
         palette = projects.save_image(
             project_id, upload.read(), upload.mimetype, seeds,
-            thumb_url=request.form.get("thumb"),
-            veil_url=request.form.get("veil"))
+            thumb=_upload_part("thumb"), veil=_upload_part("veil"))
     except ValueError as error:
         return jsonify({"ok": False, "reason": str(error)}), 400
     return jsonify({"ok": True, "palette": palette,

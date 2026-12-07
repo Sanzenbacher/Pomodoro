@@ -4,7 +4,8 @@ Die Extraktion laeuft im Browser (static/js/pomodoro_palette.js): Dort
 liegen die Pixel ohnehin schon, Canvas kann sie lesen, und damit bleibt es
 bei den Abhaengigkeiten aus dem Hauptkonzept -- kein Pillow, kein NumPy.
 
-Der Browser schickt drei Dinge: das Originalbild, zwei fertig gerechnete
+Der Browser schickt drei Dinge: das Bild (auf hoechstens 1600 px
+verkleinert, als WebP, in Safari als JPEG), zwei fertig gerechnete
 Verkleinerungen und die gefundenen Farbtoene ("Seeds"). Die Ableitung der
 neun Rollen macht der Server, damit die Regeln an genau einer Stelle stehen.
 
@@ -38,7 +39,7 @@ def _ensure_dir():
     os.makedirs(image_dir(), exist_ok=True)
 
 
-def _decode_data_url(value):
+def decode_data_url(value):
     match = _DATA_URL.match(value or "")
     if not match:
         return None, None
@@ -76,13 +77,13 @@ def has_image(project_row):
     return bool(project_row.get("image_path"))
 
 
-def save_image(project_id, blob, mime, seeds, thumb_url=None, veil_url=None):
+def save_image(project_id, blob, mime, seeds, thumb=None, veil=None):
     """Bild und Seeds ablegen, Palette neu rechnen.
 
     blob       Originalbytes
     seeds      {bg_hue, bg_chroma, acc_hue, acc_chroma, alt_hue, low_chroma}
-    thumb_url  data:-URL der 160-px-Miniatur (vom Browser gerechnet)
-    veil_url   data:-URL des 1280-px-Schleiers
+    thumb      (MIME, Bytes) der 160-px-Miniatur (vom Browser gerechnet)
+    veil       (MIME, Bytes) des 1280-px-Schleiers
     """
     if len(blob) > MAX_BYTES:
         raise ValueError("Das Bild ist groesser als 8 MB.")
@@ -97,9 +98,9 @@ def save_image(project_id, blob, mime, seeds, thumb_url=None, veil_url=None):
     name = "%s.%s" % (project_id, ext)
     profiles.write_file(os.path.join(image_dir(), name), blob)
 
-    for suffix, data_url in (("_thumb", thumb_url), ("_veil", veil_url)):
-        mime2, data = _decode_data_url(data_url) if data_url else (None, None)
-        if data:
+    for suffix, part in (("_thumb", thumb), ("_veil", veil)):
+        mime2, data = part or (None, None)
+        if data and len(data) <= MAX_BYTES:
             ext2 = ALLOWED.get(mime2, "png")
             profiles.write_file(os.path.join(image_dir(), "%s%s.%s"
                                              % (project_id, suffix, ext2)), data)
