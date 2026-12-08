@@ -70,9 +70,17 @@
       <div class="kid-name-row">
         {{ project_icon(project, 56) }}
         <input class="field" id="kid-label" value="{{ project.label }}" aria-label="Name des Projekts">
-        <input type="color" id="kid-color" value="{{ project.color or '#FF9679' }}" aria-label="Farbe">
+        <label class="kid-color-pick" title="Farbe der Mission">
+          <input type="color" id="kid-color" value="{{ project.color or '#FF9679' }}" aria-label="Farbe der Mission">
+          <span>Farbe</span>
+        </label>
         <button class="btn small primary" id="kid-save">Speichern</button>
         <button class="btn small danger kid-rm" id="rm-project">Mission löschen</button>
+      </div>
+      {#- Die Leitfarbe faerbt Uhr und Seite (ohne Bild) sowie Balken und Punkte. #}
+      <div class="note kid-color-note">
+        {% if project.has_image %}Die Farbe zeigt deine Mission in den Balken und Listen. Die Uhr nimmt ihre Farben aus deinem Bild.
+        {% else %}Die Farbe bekommen die Uhr, die Balken und die Punkte deiner Mission.{% endif %}
       </div>
     </div>
     {% endif %}
@@ -213,6 +221,11 @@
         <div class="note" id="fileline" style="font-size: 10.5px; color: var(--pomo-muted); margin-top: 8px;" {{ 'hidden' if kid }}>
           {% if project.has_image %}{{ project.image }}{% else %}Kein Bild — die Farben kommen aus der Leitfarbe.{% endif %}
         </div>
+        {#- Bilder anderer Profile: erst auf Knopfdruck geladen, uebernommen
+            wird eine Kopie (pomodoro_projects.copy_picture). #}
+        <button type="button" class="btn small shared-open" id="shared-open" style="margin-top: 10px;">
+          {{ '🖼 Bild aus einem anderen Profil' if kid else 'BILD AUS ANDEREM PROFIL' }}</button>
+        <div class="shared-pics" id="shared-pics" hidden></div>
 
         <div {{ 'hidden' if kid }}>
         <div class="label" style="margin-top: 18px;">LEITFARBE OHNE BILD</div>
@@ -385,4 +398,5 @@
 <script src="{{ url_for('static', filename='js/pomodoro_palette.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pomodoro_projects.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pomodoro_plant_map.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pomodoro_shared_pictures.js') }}"></script>
 {% endblock %}

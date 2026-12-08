@@ -309,3 +309,65 @@ def stats_colors():
         used.append(wanted)
         out[row["id"]] = palette.lch_to_hex(palette._lift_for_hue(0.74, wanted), 0.14, wanted)
     return out
+
+
+# ------------------------------------------------- Bilder anderer Profile
+#
+# Jedes Profil hat seine eigenen Bilder (storage/profiles/<id>/projects/).
+# Andere Profile desselben Kontos sehen sie nur, wenn jemand beim Bild einer
+# Mission ausdruecklich "Aus einem anderen Profil" oeffnet; uebernommen wird
+# eine Kopie. So bleibt jedes Profil fuer sich: Loescht das Original-Profil
+# sein Bild, behaelt die Kopie ihres.
+
+MIME_BY_EXT = {"png": "image/png", "jpg": "image/jpeg", "webp": "image/webp"}
+
+
+def _other_profiles():
+    own = profiles.current()
+    return [p for p in profiles.all_profiles()
+            if p["id"] != own and not profiles.is_test(p["id"])]
+
+
+def shared_pictures():
+    """Bilder der anderen Profile: Profil, Mission, Miniatur."""
+    out = []
+    for prof in _other_profiles():
+        with profiles.as_profile(prof["id"]):
+            for row in pomo.projects():
+                if not row.get("image_path"):
+                    continue
+                files = image_files(row["id"])
+                thumb = files.get("_thumb") or files.get("full")
+                if thumb:
+                    out.append({"profile": prof["id"], "profile_name": prof["name"],
+                                "project": row["id"], "label": row["label"], "thumb": thumb})
+    return out
+
+
+def read_shared_thumb(profile_id, name):
+    """Miniatur eines anderen Profils, nur fuer Profile dieses Kontos."""
+    if profile_id not in {p["id"] for p in _other_profiles()} or "_thumb" not in name:
+        return None
+    with profiles.as_profile(profile_id):
+        return read_image(name)
+
+
+def copy_picture(project_id, profile_id, source_project):
+    """Bild einer Mission aus einem anderen Profil hierher kopieren."""
+    if profile_id not in {p["id"] for p in _other_profiles()}:
+        raise ValueError("Dieses Profil gibt es hier nicht.")
+    with profiles.as_profile(profile_id):
+        row = pomo.project(source_project)
+        if not row or not row.get("image_path"):
+            raise ValueError("Das Bild gibt es nicht mehr.")
+        files = image_files(row["id"])
+        parts = {}
+        for key, name in files.items():
+            data, _ = read_image(name)
+            parts[key] = (MIME_BY_EXT[name.rsplit(".", 1)[-1]], data)
+        seeds = seeds_of(row)
+    if "full" not in parts:
+        raise ValueError("Das Bild gibt es nicht mehr.")
+    mime, blob = parts["full"]
+    return save_image(project_id, blob, mime, seeds,
+                      thumb=parts.get("_thumb"), veil=parts.get("_veil"))

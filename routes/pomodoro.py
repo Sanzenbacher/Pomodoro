@@ -690,6 +690,37 @@ def api_project_image(project_id):
                     "collisions": projects.collide(project_id)})
 
 
+@bp.route("/api/pomodoro/shared-pictures")
+def api_shared_pictures():
+    """Bilder der anderen Profile -- nur auf Nachfrage (Knopf auf der
+    Projektseite), nie von selbst."""
+    return jsonify({"ok": True, "pictures": projects.shared_pictures()})
+
+
+@bp.route("/pomodoro/media/shared/<profile_id>/<path:name>")
+def media_shared(profile_id, name):
+    found = projects.read_shared_thumb(profile_id, name)
+    if not found:
+        return Response("Nicht gefunden.", status=404)
+    data, mime = found
+    return Response(data, mimetype=mime, headers={"Cache-Control": "no-store"})
+
+
+@bp.route("/api/pomodoro/projects/<int:project_id>/image/copy", methods=["POST"])
+def api_project_image_copy(project_id):
+    """Ein Bild aus einem anderen Profil als Kopie uebernehmen."""
+    data = request.get_json(silent=True) or {}
+    if not pomo.project(project_id):
+        return jsonify({"ok": False, "reason": "Diese Mission gibt es nicht mehr."}), 404
+    try:
+        palette = projects.copy_picture(project_id, str(data.get("profile") or ""),
+                                        int(data.get("project") or 0))
+    except ValueError as error:
+        return jsonify({"ok": False, "reason": str(error)}), 400
+    return jsonify({"ok": True, "palette": palette,
+                    "project": projects.view(pomo.project(project_id))})
+
+
 @bp.route("/api/pomodoro/projects/<int:project_id>/image", methods=["DELETE"])
 def api_project_image_delete(project_id):
     projects.remove_image(project_id)
