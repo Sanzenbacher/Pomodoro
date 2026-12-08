@@ -27,7 +27,23 @@ function shadow(c, x, y, s, w, e) {
   c.fillStyle = e.snow ? 'rgba(80,100,130,.16)' : 'rgba(30,40,15,.22)';
   el(c, x, y + 1 * s, w * s, w * .38 * s, 0);
 }
-function snow(c, x, y, w, s) { c.fillStyle = '#f7fbff'; el(c, x, y, w, Math.max(1.1 * s, w * .4), 0); }
+/* Schneehaube: oben rund, unten gewellt, mit blaugrauem Schatten darunter und
+ * feiner Kante -- sonst verschwimmt sie auf dem weissen Winterboden zu einer
+ * flachen weissen Scheibe. */
+function snow(c, x, y, w, s) {
+  const h = Math.max(1.1 * s, w * .36), n = Math.max(2, Math.round(w / (2.2 * s)));
+  c.fillStyle = 'rgba(110,140,175,.28)'; el(c, x, y + h * .45, w * .92, h * .5, 0);
+  c.beginPath(); c.moveTo(x - w, y + h * .2);
+  c.bezierCurveTo(x - w * .95, y - h * 1.15, x + w * .95, y - h * 1.15, x + w, y + h * .2);
+  for (let i = n - 1; i >= 0; i--) {
+    const mid = x - w + 2 * w * (i + .5) / n, px = x - w + 2 * w * i / n;
+    c.quadraticCurveTo(mid, y + h * (i % 2 ? .75 : .6), px, y + h * .2);
+  }
+  c.closePath();
+  c.fillStyle = '#f4f8fc'; c.fill();
+  c.strokeStyle = 'rgba(120,150,180,.55)'; c.lineWidth = Math.max(.5, .35 * s); c.stroke();
+  c.fillStyle = '#ffffff'; el(c, x - w * .28, y - h * .42, w * .38, h * .22, -.15);
+}
 
 /* ------------------------------------------------------------ Jahreszeiten */
 

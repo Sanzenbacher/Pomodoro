@@ -109,6 +109,11 @@ SETTING_SPEC = {
     # Server statt als Cookie: Ein Cookie gilt fuer den ganzen Browser und
     # wurde bei jedem Profilwechsel geloescht (Testbefund 1, 2026-11-16).
     "last_project": {"default": 0, "min": 0, "max": 2 ** 31 - 1},
+    # Zuletzt auf der Uhr gewaehltes Preset (0 = Standard-Preset).
+    "last_preset": {"default": 0, "min": 0, "max": 2 ** 31 - 1},
+    # Kindermodus: Laenge einer Runde, auf der Uhr gewaehlt (0 = aus dem
+    # Preset). Gilt nur fuer Arbeitsphasen und nur im Kindermodus.
+    "kid_work_min": {"default": 0, "min": 0, "max": 90},
 }
 
 #: Je Profil: {(konto, profil): {key: value}}.
@@ -924,6 +929,8 @@ def start(kind="work", project_id=None, preset_id=None,
         preset_row = preset(preset_id)
         project_row = project(project_id)
         seconds = _duration_seconds(preset_row, kind)
+        if kind == "work" and int(setting("kid_mode")) == 1 and int(setting("kid_work_min")) > 0:
+            seconds = int(setting("kid_work_min")) * 60
         session_id = uuid.uuid4().hex[:12]
         started = now()
 

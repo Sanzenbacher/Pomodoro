@@ -71,7 +71,7 @@
           </div>
           <select class="field cg" id="preset" style="font-size: 20px;">
             {% for p in presets %}
-              <option value="{{ p.id }}"
+              <option value="{{ p.id }}" {{ 'selected' if p.id == settings.last_preset }}
                       data-work="{{ p.work_min }}"
                       data-short="{{ p.short_break_min }}"
                       data-long="{{ p.long_break_min }}">{{ p.work_min }} / {{ p.short_break_min }} / {{ p.long_break_min }}</option>
@@ -137,6 +137,23 @@
           {% endfor %}
         </select>
       </div>
+      {#- Waehrend einer Runde steht die Mission fest: Sie wird beim Start
+          gewaehlt, und die ganze Runde zaehlt fuer sie. #}
+      <div class="note pick-lock" id="pick-lock" hidden>
+        {{ 'Die Mission bleibt, bis die Runde vorbei ist.' if kid else 'Während einer Runde fest – wechseln geht danach.' }}
+      </div>
+
+      {% if kid %}
+      {#- Kindermodus: Laenge der Runde (Einstellung kid_work_min). #}
+      {% set default_work = presets[0].work_min if presets else 25 %}
+      {% set chosen = settings.kid_work_min or default_work %}
+      <div class="hand kid-len-q">Wie lange?</div>
+      <div class="kid-len" id="kid-len">
+        {% for m in [5, 10, 15, 20, 25, 30, 45] %}
+          <button type="button" class="kid-log-chip {{ 'on' if m == chosen }}" data-min="{{ m }}">{{ m }} Min</button>
+        {% endfor %}
+      </div>
+      {% endif %}
 
       {% if palette and not kid %}
         <div class="pal-strip">

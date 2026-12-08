@@ -886,3 +886,83 @@ def csv_export(range_key="all", project_id=None):
             (row["note"] or "").replace("\n", " "), row["tags"] or "",
             row["overtime_seconds"], row["overtime_reason"] or ""])
     return buffer.getvalue()
+
+
+# --------------------------------------------------------------- Missionen
+#
+# Zeit je Mission fuer die Projektseite: Arbeitsphasen der Uhr (abgeschlossen)
+# plus Journal-Eintraege mit Minuten (Aktivitaeten). Beides zaehlt als Zeit,
+# die fuer die Mission aufgewendet wurde; Tomaten sind nur die Uhr-Runden.
+
+def _mission_items(project_id=None):
+    """(Tag, Minuten, Tomate?, Projekt-ID) aller Eintraege."""
+    items = []
+    for row in _fetch("all", project_id):
+        if row["kind"] == "work" and row["outcome"] == "completed":
+            items.append((row["day"], row["minutes"], True, row["project_id"]))
+    conn = pomo.get_db()
+    try:
+        sql = "SELECT at, minutes, project_id FROM pomo_journal WHERE kind = 'activity' AND minutes > 0"
+        args = []
+        if project_id:
+            sql += " AND project_id = ?"
+            args.append(project_id)
+        for row in conn.execute(sql, args):
+            items.append((pomo.day_of(pomo.parse(row["at"])), float(row["minutes"]), False,
+                          row["project_id"]))
+    finally:
+        conn.close()
+    return items
+
+
+def mission(project_id, span=14):
+    """Kennzahlen einer Mission und ihre Minuten der letzten span Tage."""
+    items = _mission_items(project_id)
+    today = date.fromisoformat(pomo.today())
+    week_start = today - timedelta(days=today.weekday())
+    month_start = today.replace(day=1)
+    by_day = defaultdict(float)
+    for day, minutes, _, _ in items:
+        by_day[day] += minutes
+
+    def since(first):
+        return round(sum(m for d, m in by_day.items() if date.fromisoformat(d) >= first))
+
+    active = [d for d, m in by_day.items() if m > 0]
+    total = round(sum(by_day.values()))
+    first = today - timedelta(days=span - 1)
+    bars = [{"day": d, "minutes": round(by_day.get(d, 0)),
+             "weekday": "MDMDFSS"[date.fromisoformat(d).weekday()],
+             "today": d == today.isoformat()}
+            for d in _iter_days(first, today)]
+    return {
+        "today": round(by_day.get(today.isoformat(), 0)),
+        "week": since(week_start),
+        "month": since(month_start),
+        "total": total,
+        "tomatoes": sum(1 for _, _, tomato, _ in items if tomato),
+        "days": len(active),
+        "per_day": round(total / len(active)) if active else 0,
+        "last": max(active) if active else None,
+        "bars": bars,
+        "bar_max": max([b["minutes"] for b in bars] + [1]),
+    }
+
+
+def missions_overview(days=30):
+    """Minuten je Mission in den letzten days Tagen, fuer den Vergleich."""
+    first = date.fromisoformat(pomo.today()) - timedelta(days=days - 1)
+    totals = defaultdict(float)
+    for day, minutes, _, project_id in _mission_items():
+        if date.fromisoformat(day) >= first:
+            totals[project_id or 0] += minutes
+    return {key: round(value) for key, value in totals.items()}
+
+
+def duration_text(minutes):
+    """45 Min, 1 Std, 2 Std 15 Min."""
+    minutes = int(round(minutes or 0))
+    if minutes < 60:
+        return f"{minutes} Min"
+    hours, rest = divmod(minutes, 60)
+    return f"{hours} Std" + (f" {rest} Min" if rest else "")

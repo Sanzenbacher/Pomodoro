@@ -72,6 +72,7 @@
         <input class="field" id="kid-label" value="{{ project.label }}" aria-label="Name des Projekts">
         <input type="color" id="kid-color" value="{{ project.color or '#FF9679' }}" aria-label="Farbe">
         <button class="btn small primary" id="kid-save">Speichern</button>
+        <button class="btn small danger kid-rm" id="rm-project">Mission löschen</button>
       </div>
     </div>
     {% endif %}
@@ -112,11 +113,47 @@
                data-garten="{{ plants.garten }}" data-wald="{{ plants.wald }}"></div>
           <div class="note" style="font-size: 10.5px; margin-top: 8px;">
             {% if kid %}Tipp drauf, um eine andere Pflanze auszusuchen.
-            {% else %}Gilt ab jetzt, Gewachsenes bleibt. <a class="textbtn" href="/pomodoro/biotop#bio-map">ALLE ZUORDNUNGEN</a>{% endif %}
+            {% else %}Gilt ab jetzt, Gewachsenes bleibt. <a class="textbtn" href="#zuordnung">ALLE ZUORDNUNGEN</a>{% endif %}
           </div>
         </div>
       {% endif %}
     </div>
+
+    {#- Zeit fuer diese Mission: Uhr-Runden plus Journal-Eintraege mit Minuten. #}
+    {% if mission_stats %}
+    {% set ms = mission_stats %}
+    <div class="card mission-time">
+      <div class="label">{{ 'Deine Zeit für ' ~ project.label if kid else 'ZEIT FÜR ' ~ project.label | upper }}</div>
+      <div class="mt-figures">
+        <div><div class="cg mt-num">{{ duration(ms.today) }}</div><div class="note">{{ 'heute' if kid else 'HEUTE' }}</div></div>
+        <div><div class="cg mt-num">{{ duration(ms.week) }}</div><div class="note">{{ 'diese Woche' if kid else 'DIESE WOCHE' }}</div></div>
+        <div><div class="cg mt-num">{{ duration(ms.month) }}</div><div class="note">{{ 'diesen Monat' if kid else 'DIESER MONAT' }}</div></div>
+        <div><div class="cg mt-num">{{ duration(ms.total) }}</div><div class="note">{{ 'insgesamt' if kid else 'INSGESAMT' }}</div></div>
+      </div>
+      {% if ms.total %}
+      <div class="mt-bars" title="{{ 'Die letzten 14 Tage' }}">
+        {% for b in ms.bars %}
+          <div class="mt-bar {{ 'today' if b.today }}" title="{{ b.day }}: {{ duration(b.minutes) }}">
+            <i style="height: {{ (b.minutes * 100 / ms.bar_max) | round | int }}%"></i>
+            <span>{{ b.weekday }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="note mt-foot">
+        {% if kid %}
+          🍅 {{ ms.tomatoes }} Tomate{{ 'n' if ms.tomatoes != 1 }} · an {{ ms.days }} Tag{{ 'en' if ms.days != 1 }} dabei
+          · im Schnitt {{ duration(ms.per_day) }} pro Tag. Die Balken zeigen die letzten 14 Tage.
+        {% else %}
+          {{ ms.tomatoes }} Pomodoro{{ 's' if ms.tomatoes != 1 }} · {{ ms.days }} aktive Tag{{ 'e' if ms.days != 1 }}
+          · Ø {{ duration(ms.per_day) }} je aktivem Tag · zuletzt {{ ms.last }} · Balken: letzte 14 Tage
+          · <a class="textbtn" href="/pomodoro/stats?project={{ project.id }}">MEHR IN DER STATISTIK</a>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="note mt-foot">{{ 'Noch keine Zeit eingetragen. Starte eine Runde auf der Uhr oder trag sie unter „Eintragen“ ein!' if kid else 'Noch keine Zeit erfasst.' }}</div>
+      {% endif %}
+    </div>
+    {% endif %}
 
     <div style="display: flex; gap: 22px; align-items: flex-start;">
 
@@ -271,14 +308,13 @@
         </div>
       </div>
 
-      <div class="card" style="{{ 'flex-grow: 1;' if kid else 'width: 280px; flex-shrink: 0;' }}">
+      <div class="card" style="{{ 'flex-grow: 1;' if kid else 'width: 280px; flex-shrink: 0;' }}" {{ 'hidden' if kid and not project.has_image }}>
         <div class="label" {{ 'hidden' if kid }}>ZUSTAND</div>
         <div id="state-box" style="font-size: 11.5px; line-height: 1.85; margin-top: 11px;" {{ 'hidden' if kid }}></div>
         <div class="{{ 'kid-danger-row' if kid }}" style="display: flex; flex-direction: column; gap: 8px; margin-top: 12px;">
           <button class="btn small" id="lock" {{ 'hidden' if kid }}>{{ 'WIEDER AUTOMATISCH' if project.palette_locked else 'FARBEN FESTHALTEN' }}</button>
           {% if kid %}
           <button class="btn small danger" id="rm-image" {{ 'hidden' if not project.has_image }}>Bild wegnehmen</button>
-          <button class="btn small danger" id="rm-project">Mission löschen</button>
           {% else %}
           <button class="btn small danger" id="rm-image" {{ 'disabled' if not project.has_image }}>BILD ENTFERNEN</button>
           <button class="btn small danger" id="rm-project">PROJEKT LÖSCHEN</button>
@@ -305,6 +341,29 @@
 
 {#- Was waechst wofuer? Frueher auf der Biotop-Seite, jetzt hier, wo die
     Projekte eingerichtet werden. #}
+{#- Alle Missionen im Vergleich: Minuten der letzten 30 Tage. #}
+{% if mission_overview %}
+<div class="wrap plant-map" id="vergleich">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">{{ 'Deine Zeit' if kid else 'VERGLEICH' }}</div>
+      <div class="cg page-title" style="font-size: 30px;">{{ 'Wofür hast du dir Zeit genommen?' if kid else 'Zeit je Projekt, letzte 30 Tage' }}</div>
+    </div>
+  </div>
+  <div class="card mt-overview" style="margin-top: 14px;">
+    {% for r in mission_overview %}
+      <a class="mt-row {{ 'on' if project and r.id == project.id }}" href="?project={{ r.id }}">
+        {{ project_icon(r.view, 32) }}
+        <span class="mt-name">{{ r.label }}</span>
+        <span class="mt-track"><i style="width: {{ r.share }}%; background: {{ r.color }}"></i></span>
+        <span class="mt-val">{{ duration(r.minutes) if r.minutes else '–' }}</span>
+      </a>
+    {% endfor %}
+    <div class="note" style="margin-top: 8px;">{{ 'In den letzten 30 Tagen. Tipp auf eine Mission, um sie oben anzuschauen.' if kid else 'Uhr-Runden und Journal-Einträge mit Minuten.' }}</div>
+  </div>
+</div>
+{% endif %}
+
 <div class="wrap plant-map" id="zuordnung">
   <div class="page-head">
     <div>

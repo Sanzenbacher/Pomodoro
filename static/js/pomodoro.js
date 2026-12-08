@@ -159,7 +159,13 @@
     /* Im Leerlauf zeigt die Uhr, was beim naechsten Start laeuft -- also die
        Arbeitslaenge des gewaehlten Presets. Vorher stand hier eine feste
        25:00, die sich erst beim Start korrigiert hat. */
+    var kidLen = document.getElementById('kid-len');
+    var pickLock = document.getElementById('pick-lock');
+    var kidNewBtn = document.getElementById('kid-new-project');
+
     function plannedMinutes() {
+        var chip = kidLen && kidLen.querySelector('.on');
+        if (chip) { return Number(chip.getAttribute('data-min')); }
         var option = presetSelect.options[presetSelect.selectedIndex];
         var minutes = option ? Number(option.getAttribute('data-work')) : 0;
         return minutes > 0 ? minutes : 25;
@@ -243,6 +249,18 @@
     Pomo.subscribe(function (state, left) {
         var session = state.session;
 
+        // Mission und Laenge waehlt man vor dem Start; laeuft eine Runde
+        // (auch in der Ueberzeit), stehen beide fest.
+        var locked = !!session;
+        projectSelect.disabled = locked;
+        if (presetSelect) { presetSelect.disabled = locked; }
+        if (pickLock) { pickLock.hidden = !locked; }
+        if (kidNewBtn) { kidNewBtn.disabled = locked; }
+        if (kidLen) {
+            kidLen.classList.toggle('locked', locked);
+            kidLen.querySelectorAll('button').forEach(function (b) { b.disabled = locked; });
+        }
+
         var key = headlineKey(state);
         if (state.state !== lastState || key !== lastHeadline) {
             renderControls(state);
@@ -317,19 +335,24 @@
     });
 
     // Projektwechsel laedt neu -- die Farben kommen serverseitig in die Seite,
-    // damit beim naechsten Seitenwechsel nichts aufblitzt.
-    // Laeuft gerade eine Runde, wechselt sie mit: Sonst zeigte die Seite nach
-    // dem Neuladen wieder das Projekt der laufenden Runde (Testbefund 1).
+    // damit beim naechsten Seitenwechsel nichts aufblitzt. Waehrend einer
+    // Runde ist die Auswahl gesperrt (siehe oben): Die Runde zaehlt ganz fuer
+    // die Mission, mit der sie gestartet wurde.
     projectSelect.addEventListener('change', function () {
-        var id = projectSelect.value;
-        var go = function () { window.location.href = '/pomodoro?project=' + id; };
-        var session = Pomo.state && Pomo.state.state !== 'idle' && Pomo.state.session;
-        if (session && session.id) {
-            Pomo.api('/api/pomodoro/sessions/' + session.id, { project_id: Number(id) }).then(go, go);
-        } else {
-            go();
-        }
+        window.location.href = '/pomodoro?project=' + projectSelect.value;
     });
+
+    // Kindermodus: Laenge antippen, gilt ab der naechsten Runde.
+    if (kidLen) {
+        kidLen.addEventListener('click', function (event) {
+            var b = event.target.closest('button');
+            if (!b || b.disabled) { return; }
+            kidLen.querySelectorAll('.on').forEach(function (x) { x.classList.remove('on'); });
+            b.classList.add('on');
+            Pomo.api('/api/pomodoro/settings', { kid_work_min: Number(b.getAttribute('data-min')) });
+            if (!Pomo.state || !Pomo.state.session) { renderIdle(); }
+        });
+    }
 
     // Kindermodus: eigener, sichtbarer Knopf; dasselbe wie NEU.
     var kidNew = document.getElementById('kid-new-project');

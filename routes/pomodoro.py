@@ -428,6 +428,19 @@ def _use_payload(data, before=None):
     return fields
 
 
+def _overview(categories):
+    """Alle Missionen mit ihren Minuten der letzten 30 Tage, groesste zuerst."""
+    minutes = stats.missions_overview(30)
+    rows = [{"id": c["id"], "label": c["label"], "color": c.get("color") or "#FF9679",
+             "view": c, "minutes": minutes.get(c["id"], 0)} for c in categories]
+    rows.sort(key=lambda r: -r["minutes"])
+    top = max([r["minutes"] for r in rows] + [1])
+    for r in rows:
+        r["share"] = round(r["minutes"] * 100 / top)
+    return rows
+
+
+
 @bp.route("/pomodoro/projects")
 def projects_page():
     """Projekte & Aktivitaeten: eine Liste fuer alle Kategorien, egal ob im
@@ -469,6 +482,10 @@ def projects_page():
                           "journal": sum(1 for p in everything if p["use_journal"])},
         "plants": plants,
         "plant_targets": targets,
+        # Zeit je Mission: Kennzahlen der gewaehlten, Vergleich aller (30 Tage).
+        "mission_stats": stats.mission(context["project"]["id"]) if context["project"] else None,
+        "mission_overview": _overview(categories),
+        "duration": stats.duration_text,
         "collisions": projects.collide(),
     })
     return render_template("pomodoro_projects.html", **context)
@@ -519,6 +536,8 @@ def api_start():
     if data.get("project_id"):
         # Wer mit einem Projekt startet, hat es gewaehlt -- auch von unterwegs.
         pomo.save_settings({"last_project": data["project_id"]})
+    if data.get("preset_id"):
+        pomo.save_settings({"last_preset": data["preset_id"]})
     return jsonify(pomo.start(
         kind=data.get("kind", "work"),
         project_id=data.get("project_id"),

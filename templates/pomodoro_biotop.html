@@ -28,6 +28,7 @@
     </div>
     <div class="bio-tools">
       <button class="btn small" id="bio-play">MONAT ABSPIELEN</button>
+      <button class="btn small bio-speed" id="bio-speed" title="Tempo beim Abspielen"></button>
       <input type="range" id="bio-day" min="1" max="31" step="1" value="1">
       <div class="cg bio-day" id="bio-day-label"></div>
       <label class="switch"><input type="checkbox" id="bio-anim" {{ 'checked' if settings.biotop_anim }}> ANIMATIONEN</label>
@@ -91,6 +92,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/pomodoro_sounds.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pomodoro_biotop_page.js') }}"></script>
 {% if bio_test %}<script src="{{ url_for('static', filename='js/pomodoro_biotop_test.js') }}"></script>{% endif %}
 {% endblock %}

@@ -147,6 +147,25 @@
             '<div class="sub">' + steps + '</div><div class="sub">' + esc(nextText(a, si)) + '</div></dd>' +
             '<dt>ART</dt><dd>' + esc(B.GROUP[life.group].name) + '<div class="sub">' + esc(B.GROUP[life.group].txt) + '</div></dd>';
     }
+    // Tierstimmen: echte Aufnahmen (pomodoro_sounds.js, Quellen in
+    // static/sounds/QUELLEN.md). Abgespielt wird nur auf Antippen; beim
+    // Schliessen oder Wechseln der Karte verstummt der Ton.
+    const SND = window.BiotopSounds || { clips: {}, silent: {} };
+    let audio = null;
+    function stopSound() {
+        if (audio) { audio.pause(); audio = null; }
+        document.querySelectorAll('.bio-sound').forEach(b => { b.textContent = b.dataset.idle; });
+    }
+    function soundHtml(sp) {
+        const s = SND.clips[sp];
+        if (s) {
+            const idle = KID ? '🔊 Anhören' : '🔊 ANHÖREN';
+            return '<div class="bio-snd"><button class="btn small bio-sound" data-sp="' + sp + '" data-idle="' + idle + '">' + idle + '</button>' +
+                '<div class="sub">' + (s.note ? esc(s.note) + ' · ' : '') + 'Aufnahme: <a href="' + esc(s.page) + '" target="_blank" rel="noopener">' +
+                esc(s.artist) + '</a>, ' + esc(s.license) + '</div></div>';
+        }
+        return SND.silent[sp] ? '<div class="sub">🤫 ' + esc(SND.silent[sp]) + '</div>' : '';
+    }
     // Winter: Schlaeft das Tier (Winterschlaf) oder ruht es viel (Winterruhe)?
     function winterText(a, kid) {
         const def = B.ANIMALS[world.theme].find(z => z.id === a.sp) || {};
@@ -170,6 +189,7 @@
             '<div class="sub">kam am ' + esc(dayName(o.d)) + '</div></dd>' +
             stageRow(a) +
             (winterText(a) ? '<dt>WINTER</dt><dd>' + esc(winterText(a)) + '</dd>' : '') +
+            (soundHtml(a.sp) ? '<dt>STIMME</dt><dd>' + soundHtml(a.sp) + '</dd>' : '') +
             '<dt>REGEL</dt><dd>' + esc(def.rule) + '</dd>' +
             originRow(a, o) +
             '<dt>WUSSTEST DU?</dt><dd>' + esc(B.LIFE[a.sp].fact) + '</dd>' +
@@ -213,6 +233,7 @@
                 '<div class="kid-step' + (i === si.stage ? ' on' : i < si.stage ? ' done' : '') + '">' +
                 '<canvas data-stage="' + i + '"></canvas><span>' + esc(x.name) + '</span></div>').join('<i>›</i>') + '</div>' +
             '<p class="kid-next">' + esc(next) + '</p>' +
+            (soundHtml(a.sp) ? '<div class="kid-h">So klingt es</div>' + soundHtml(a.sp) : '') +
             '<div class="kid-h">' + GROUP_ICON[life.group] + ' Ein ' + esc(group.name) + '</div>' +
             '<p class="kid-txt">' + esc(group.txt) + '</p>' +
             '<div class="kid-h">Warum ist es hier?</div>' +
@@ -246,6 +267,14 @@
 
     const tip = $('bio-tip'), info = $('bio-info');
     info.addEventListener('click', ev => {
+        const snd = ev.target.closest('.bio-sound');
+        if (snd) {
+            if (audio) { stopSound(); return; }
+            audio = new Audio('/static/sounds/' + snd.dataset.sp + '.mp3');
+            audio.onended = stopSound;
+            audio.play().then(() => { snd.textContent = KID ? '⏹ Stopp' : '⏹ STOPP'; }, stopSound);
+            return;
+        }
         const b = ev.target.closest('[data-entry]');
         const en = b && world.entries[+b.dataset.entry];
         if (en) { world.select(en); }
@@ -267,6 +296,7 @@
     world.onPick = () => { tip.hidden = true; showInfo(); };
 
     function showInfo() {
+        stopSound();
         const e = world.selected;
         if (e && e.sp) { showAnimal(e); return; }
         if (!e || e.d > world.day) { info.hidden = true; if (e) { world.selected = null; world.dirty = true; } return; }
@@ -358,18 +388,37 @@
     $('bio-zo').onclick = () => { $('bio-zr').textContent = world.zoom(1 / 1.4).toFixed(1) + '×'; };
     $('bio-zr').onclick = () => { world.resetView(); $('bio-zr').textContent = '1×'; };
 
+    // Abspielen: ein Tag je Schritt. Das Tempo laesst sich auch waehrend
+    // des Abspielens umschalten und bleibt im Browser gemerkt.
+    const SPEEDS = [
+        { ms: 1200, label: KID ? '🐢 Langsam' : 'TEMPO ⅓×' },
+        { ms: 700, label: KID ? '🚶 Gemütlich' : 'TEMPO ½×' },
+        { ms: 420, label: KID ? '🐇 Normal' : 'TEMPO 1×' },
+        { ms: 180, label: KID ? '🚀 Schnell' : 'TEMPO 2×' },
+    ];
+    let speed = Math.min(SPEEDS.length - 1, Math.max(0, +(localStorage.getItem('bio-speed') || 2)));
+    const showSpeed = () => { $('bio-speed').textContent = SPEEDS[speed].label; };
+    showSpeed();
+    $('bio-speed').onclick = () => {
+        speed = (speed + 1) % SPEEDS.length; showSpeed();
+        try { localStorage.setItem('bio-speed', speed); } catch (e) { /* privat */ }
+    };
     let timer = null;
+    const playLabel = () => KID ? '▶ Monat abspielen' : 'MONAT ABSPIELEN';
+    $('bio-play').textContent = playLabel();
     function stop() {
-        if (timer) { clearInterval(timer); timer = null; $('bio-play').textContent = 'MONAT ABSPIELEN'; }
+        if (timer) { clearTimeout(timer); timer = null; $('bio-play').textContent = playLabel(); }
     }
     $('bio-play').onclick = () => {
         if (timer) { stop(); return; }
         let d = 1;
-        world.setDay(d); $('bio-day').value = d; $('bio-play').textContent = 'ANHALTEN';
-        timer = setInterval(() => {
+        world.setDay(d); $('bio-day').value = d; $('bio-play').textContent = KID ? '⏸ Anhalten' : 'ANHALTEN';
+        const step = () => {
             if (d >= cur.day) { stop(); return; }
             d++; $('bio-day').value = d; world.setDay(d);
-        }, 420);
+            timer = setTimeout(step, SPEEDS[speed].ms);
+        };
+        timer = setTimeout(step, SPEEDS[speed].ms);
     };
 
     // ------------------------------------------------------------ Galerie

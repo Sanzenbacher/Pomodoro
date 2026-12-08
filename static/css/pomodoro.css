@@ -1199,3 +1199,39 @@ input[type=range]::-webkit-slider-thumb {
 .kid .proj-layout { min-height: 0; padding-bottom: 6px; }
 .plant-map { padding-top: 10px; }
 .kid .plant-map .page-title { font-size: 34px !important; }
+
+/* Uhr: Laenge der Runde (Kindermodus) und gesperrte Auswahl waehrend einer Runde. */
+.kid-len-q { font-size: 19px; color: var(--pomo-a3); margin-top: 16px; }
+.kid-len { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.kid-len .kid-log-chip { padding: 8px 12px; font-size: 15px; }
+.kid-len.locked { opacity: .5; }
+.project-select:disabled { opacity: .7; cursor: not-allowed; }
+.pick-lock { margin-top: 8px; }
+
+/* Tierstimmen in der Tierkarte */
+.bio-snd { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; margin: 4px 0 8px; }
+.bio-snd .sub a { color: inherit; text-decoration: underline; }
+
+/* Missionen: Zeit je Mission und Vergleich */
+.mission-time .mt-figures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+.mission-time .mt-num { font-size: 22px; line-height: 1.15; }
+.mt-bars { display: flex; align-items: flex-end; gap: 5px; height: 92px; margin-top: 16px; }
+.mt-bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.mt-bar i { display: block; width: 100%; min-height: 2px; border-radius: 4px 4px 1px 1px; background: var(--pomo-a1); }
+.mt-bar.today i { background: var(--pomo-a2); }
+.mt-bar span { font-size: 10px; color: var(--pomo-muted); }
+.mt-bar.today span { font-weight: 700; color: var(--pomo-ink); }
+.mt-foot { margin-top: 10px; }
+.mt-overview { display: flex; flex-direction: column; gap: 6px; }
+.mt-row { display: grid; grid-template-columns: 32px minmax(90px, 180px) 1fr 120px; gap: 12px; align-items: center;
+          padding: 5px 8px; border-radius: 10px; color: inherit; text-decoration: none; }
+.mt-row:hover, .mt-row.on { background: rgba(0, 0, 0, .05); }
+.mt-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt-track { height: 12px; border-radius: 6px; background: rgba(0, 0, 0, .06); overflow: hidden; }
+.mt-track i { display: block; height: 100%; border-radius: 6px; }
+.mt-val { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 760px) {
+  .mission-time .mt-figures { grid-template-columns: repeat(2, 1fr); }
+  .mt-row { grid-template-columns: 28px 1fr 104px; }
+  .mt-track { grid-column: 2 / 4; }
+}
