@@ -20,7 +20,7 @@
     // ohne Kategorie a:<name>. who ist der Name vom Server, auch fuer Archiviertes.
     function srcName(e) {
         const t = e.src.startsWith('p:') && targets.find(x => String(x.id) === e.src.slice(2));
-        if (t) { return t.label + ' · ' + USE[t.use]; }
+        if (t) { return t.label; }
         return e.who || e.src.slice(2);
     }
 
@@ -147,6 +147,15 @@
             '<div class="sub">' + steps + '</div><div class="sub">' + esc(nextText(a, si)) + '</div></dd>' +
             '<dt>ART</dt><dd>' + esc(B.GROUP[life.group].name) + '<div class="sub">' + esc(B.GROUP[life.group].txt) + '</div></dd>';
     }
+    // Winter: Schlaeft das Tier (Winterschlaf) oder ruht es viel (Winterruhe)?
+    function winterText(a, kid) {
+        const def = B.ANIMALS[world.theme].find(z => z.id === a.sp) || {};
+        if (a.sleep) { return kid ? 'Psst! Es hält gerade Winterschlaf und bewegt sich erst im Frühling wieder.'
+                                  : 'hält Winterschlaf, bewegt sich bis zum Frühling nicht'; }
+        if (def.rests && world.season === 'winter') { return kid ? 'Im Winter ruht es viel im Nest und kommt nur zum Fressen heraus.'
+                                                                 : 'Winterruhe: schläft viel, wacht zum Fressen auf'; }
+        return '';
+    }
     function showAnimal(a) {
         const o = world.animalOrigin(a);
         if (!o) { info.hidden = true; world.selected = null; world.dirty = true; return; }
@@ -160,6 +169,7 @@
             '<dt>ALTER</dt><dd>' + (world.day - o.d ? days(world.day - o.d) : 'heute gekommen') +
             '<div class="sub">kam am ' + esc(dayName(o.d)) + '</div></dd>' +
             stageRow(a) +
+            (winterText(a) ? '<dt>WINTER</dt><dd>' + esc(winterText(a)) + '</dd>' : '') +
             '<dt>REGEL</dt><dd>' + esc(def.rule) + '</dd>' +
             originRow(a, o) +
             '<dt>WUSSTEST DU?</dt><dd>' + esc(B.LIFE[a.sp].fact) + '</dd>' +
@@ -197,6 +207,7 @@
             '<div class="head"><canvas class="bio-icon" id="bio-info-icon"></canvas><div>' +
             '<div class="cg nm">' + esc(a.name) + '</div><div class="kid-stage">' + esc(si.name) + '</div></div></div>' +
             '<p class="kid-txt">' + esc(si.txt) + '</p>' +
+            (winterText(a, true) ? '<p class="kid-next">😴 ' + esc(winterText(a, true)) + '</p>' : '') +
             '<div class="kid-h">So wächst es auf</div>' +
             '<div class="kid-steps">' + life.stages.map((x, i) =>
                 '<div class="kid-step' + (i === si.stage ? ' on' : i < si.stage ? ' done' : '') + '">' +
@@ -207,7 +218,7 @@
             '<div class="kid-h">Warum ist es hier?</div>' +
             '<p class="kid-txt">' + esc(why) + '</p>' + (o.species ? '' : kidPlants(o.plants)) +
             '<div class="kid-fact"><b>💡 Wusstest du?</b> ' + esc(life.fact) + '</div>' +
-            '<p class="kid-small">Im Garten geht alles viel schneller als in echt.</p>';
+            '<p class="kid-small">In deiner Welt geht alles viel schneller als in echt.</p>';
         info.hidden = false;
         B.drawAnimalIcon($('bio-info-icon'), a.sp, a.stage);
         info.querySelectorAll('.kid-step canvas').forEach(cv => B.drawAnimalIcon(cv, a.sp, +cv.dataset.stage));
@@ -226,7 +237,8 @@
             '<div class="bio-prog kid-prog"><i style="width:' + Math.round(gr.g * 100) + '%"></i></div>' +
             '<p class="kid-next">' + esc(gr.full ? 'Fertig gewachsen!' : e.d + gr.fullAge > cur.length ? 'Der Monat ist zu Ende, bevor sie ganz groß ist.'
                 : (left === 1 ? 'Morgen' : 'In ' + left + ' Tagen') + ' ist sie ganz groß.') + '</p>' +
-            (helps.length ? '<div class="kid-h">Sie hilft diesen Tieren</div><p class="kid-txt">' + esc(helps.join(', ')) + '</p>' : '');
+            (helps.length ? '<div class="kid-h">Sie hilft diesen Tieren</div><p class="kid-txt">' + esc(helps.join(', ')) + '</p>' : '') +
+            (p.fact ? '<div class="kid-fact"><b>💡 Wusstest du?</b> ' + esc(p.fact) + '</div>' : '');
         info.hidden = false;
         B.drawPlantIcon($('bio-info-icon'), e.plant, world.season);
         $('bio-info-x').onclick = () => world.select(null);
@@ -272,6 +284,7 @@
             '<div class="bio-prog"><i style="width:' + Math.round(gr.g * 100) + '%"></i></div>' +
             '<div class="sub">' + esc(fullText(e, gr)) + '</div></dd>' +
             animalRow(e) + entryRow(e) +
+            (p.fact ? '<dt>WUSSTEST DU?</dt><dd>' + esc(p.fact) + '</dd>' : '') +
             '</dl>';
         info.hidden = false;
         B.drawPlantIcon($('bio-info-icon'), e.plant, world.season);
@@ -281,7 +294,7 @@
 
     function render() {
         const inf = world.info(), mname = B.MONTHS[world.month - 1];
-        $('bio-eyebrow').textContent = 'BIOTOP · ' + inf.seasonName.toUpperCase();
+        $('bio-eyebrow').textContent = (KID ? 'Meine Welt · ' + inf.seasonName : 'BIOTOP · ' + inf.seasonName.toUpperCase());
         $('bio-title').textContent = mname + ' ' + world.year;
         $('bio-day-label').textContent = world.day + '. ' + mname;
         $('bio-badge').textContent = cur.current
@@ -382,67 +395,8 @@
         g.addEventListener('click', () => { load(m); window.scrollTo({ top: 0, behavior: 'smooth' }); });
     });
 
-    // ------------------------------------------------------------ Zuordnung
-
-    let open = null, choice = null;
-    function renderMap() {
-        const usedBy = (th, plant, self) => targets.filter(t => t !== self && t.plants[th] === plant).map(t => t.label);
-        const rows = targets.map(t => {
-            const cell = th => {
-                const p = B.PLANTS[t.plants[th]];
-                const isOpen = open && open.t === t && open.th === th;
-                return '<button class="bio-pick ' + (isOpen ? 'open' : '') + '" data-k="' + t.kind + ':' + t.id + '" data-th="' + th + '">' +
-                    '<canvas class="bio-icon small" data-plant="' + p.id + '"></canvas><div><div class="cg pn">' + esc(p.name) + '</div>' +
-                    '<div class="ps">' + CAT[p.cat] + '</div></div></button>';
-            };
-            let pop = '';
-            if (open && open.t === t) {
-                const th = open.th, current = t.plants[th];
-                pop = '<div class="bio-pop"><div class="label" style="margin-bottom: 10px;">' + (th === 'garten' ? 'GARTEN' : 'WALD') +
-                    ' · PFLANZE FÜR ' + esc(t.label.toUpperCase()) + '</div><div class="bio-pgrid">' +
-                    B.plantsOf(th).map(p => {
-                        const u = usedBy(th, p.id, t);
-                        return '<button class="bio-tile ' + (p.id === (choice || current) ? 'cur' : '') + '" data-choose="' + p.id + '">' +
-                            '<canvas class="bio-icon big" data-plant="' + p.id + '"></canvas><div class="cg pn">' + esc(p.name) + '</div>' +
-                            '<div class="ps">' + CAT[p.cat] + (u.length ? '<br>auch bei ' + esc(u.join(', ')) : '') + '</div></button>';
-                    }).join('') + '</div>' +
-                    (choice && choice !== current
-                        ? '<div class="bio-confirm"><span>Ab jetzt wachsen für <b>' + esc(t.label) + '</b> ' + esc(B.PLANTS[choice].name) +
-                          ' statt ' + esc(B.PLANTS[current].name) + '. Was schon gewachsen ist, bleibt.</span>' +
-                          '<button class="btn small primary" id="bio-ok">ÜBERNEHMEN</button><button class="btn small" id="bio-cancel">ABBRECHEN</button></div>'
-                        : '') + '</div>';
-            }
-            const dot = t.color ? '<span class="dot" style="background:' + esc(t.color) + '"></span>' : '<span class="dot"></span>';
-            return '<div class="bio-trow"><div class="who">' + dot + '<div><div class="cg nm">' + esc(t.label) + '</div>' +
-                '<div class="label">' + esc(USE[t.use] || '').toUpperCase() + '</div></div></div>' +
-                cell('garten') + cell('wald') + pop + '</div>';
-        });
-        $('bio-map').innerHTML = '<div class="bio-thead"><div class="label">PROJEKT ODER AKTIVITÄT</div><div class="label">IM GARTEN</div>' +
-            '<div class="label">IM WALD</div></div>' + rows.join('');
-        document.querySelectorAll('#bio-map [data-plant]').forEach(cv => B.drawPlantIcon(cv, cv.dataset.plant, 'summer'));
-    }
-    $('bio-map').addEventListener('click', ev => {
-        const pick = ev.target.closest('.bio-pick'), tile = ev.target.closest('[data-choose]');
-        if (pick) {
-            const t = targets.find(x => x.kind + ':' + x.id === pick.dataset.k), th = pick.dataset.th;
-            open = open && open.t === t && open.th === th ? null : { t, th };
-            choice = null; renderMap(); return;
-        }
-        if (tile) { choice = tile.dataset.choose; renderMap(); return; }
-        if (ev.target.id === 'bio-cancel') { open = null; choice = null; renderMap(); return; }
-        if (ev.target.id === 'bio-ok') {
-            const t = open.t, th = open.th, plant = choice;
-            Pomo.api('/api/pomodoro/biotop/map', { kind: t.kind, id: t.id, theme: th, plant }).then(r => {
-                if (!r.ok) { Pomo.toast(r.reason || 'Ging nicht.'); return; }
-                targets = r.targets; open = null; choice = null; renderMap(); render();
-                Pomo.toast(t.label + ': ab jetzt ' + B.PLANTS[plant].name);
-            });
-        }
-    });
-
     $('bio-day').max = cur.day; $('bio-day').value = cur.day;
     render();
-    renderMap();
 
     // Fuer die Testknoepfe (pomodoro_biotop_test.js).
     window.BiotopPage = { world, render };

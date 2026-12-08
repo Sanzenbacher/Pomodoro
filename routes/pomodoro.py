@@ -182,14 +182,17 @@ def _current_project():
         row = pomo.project(state["session"]["project_id"])
         if row:
             return row
-    wanted = request.args.get("project", type=int) or request.cookies.get("pomo_project")
+    asked = request.args.get("project", type=int)
+    # Gemerkt wird je Profil (Einstellung last_project); das alte Cookie
+    # gilt nur noch, solange dort nichts steht.
+    wanted = asked or pomo.setting("last_project") or request.cookies.get("pomo_project")
     try:
         row = pomo.project(int(wanted)) if wanted else None
     except (TypeError, ValueError):
         row = None
-    # Eine reine Journal-Kategorie hat im Timer nichts verloren.
-    if row and not row.get("use_timer", 1):
-        row = None
+    # Auf der Uhr gewaehlt (?project=): fuer dieses Profil merken.
+    if row and asked and request.path == "/pomodoro" and pomo.setting("last_project") != row["id"]:
+        pomo.save_settings({"last_project": row["id"]})
     return row or pomo.project()
 
 
@@ -198,7 +201,8 @@ def _page_context():
     view = projects.view(row) if row else None
     return {
         "project": view,
-        "projects": [projects.view(p) for p in pomo.projects()],
+        # Ueberall dieselbe Liste: alle nicht archivierten Projekte.
+        "projects": [projects.view(p) for p in pomo.projects(use=None)],
         "presets": pomo.presets(),
         "state": pomo.get_state(),
         "palette": view["palette"] if view else None,
@@ -291,15 +295,23 @@ def stats_page():
     breakdown = stats.by_project(range_key)
     for bucket in breakdown:
         bucket["color"] = colors.get(bucket["id"]) or stats.NO_PROJECT_COLOR
-    # Filter: alles aus dem Timer, dazu jede Kategorie mit Sitzungen im
-    # Zeitraum -- auch archivierte oder inzwischen nur noch im Journal.
-    filter_projects = list(context["projects"])
-    listed = {p["id"] for p in filter_projects}
+    # Filter: jede Kategorie, ob Timer oder Journal (Testbefund 4), dazu
+    # archivierte mit Sitzungen im Zeitraum.
     extra = {b["id"] for b in breakdown if b["id"]} | ({project_id} if project_id else set())
-    for row in pomo.projects(include_archived=True, use=None):
-        if row["id"] in extra - listed:
-            filter_projects.append(projects.view(row))
+    filter_projects = [projects.view(row) for row in pomo.projects(include_archived=True, use=None)
+                       if not row["archived"] or row["id"] in extra]
+    # Journal-Zeit zaehlt nicht als Fokuszeit und fehlt deshalb in den
+    # Zahlen. Fuer das gefilterte Projekt wenigstens sagen, wie viel es war.
+    journal_note = None
+    if project_id:
+        span = stats.range_days(range_key)
+        first = (date.fromisoformat(pomo.today()) - timedelta(days=span - 1)).isoformat() if span else ""
+        found = [e for e in journal.entries() if e["kind"] == "activity" and e["project_id"] == project_id
+                 and pomo.day_of(pomo.parse(e["at"])) >= first]
+        if found:
+            journal_note = {"count": len(found), "minutes": sum(e["minutes"] or 0 for e in found)}
     context.update({
+        "journal_note": journal_note,
         "filter_projects": filter_projects,
         "range_key": range_key,
         "filter_project": project_id,
@@ -352,6 +364,8 @@ def journal_page():
         activity["icon"] = str(icons.for_project(views.get(activity["id"]), 18, "picon chip-icon"))
     context["activities"] = activities
     context["feelings"] = journal.feelings()
+    # "Arbeit nachtragen": jedes Projekt, nicht nur die der Uhr (Testbefund 2).
+    context["work_projects"] = [p for p in views.values() if not p["archived"]]
     return render_template("pomodoro_journal.html", **context)
 
 
@@ -360,7 +374,7 @@ def _kid_log_page(context):
     antippen, fertig. Uhr-Projekte zaehlen als Tomate (wie ein Nachtrag),
     reine Journal-Projekte als Aktivitaet -- beides laesst den Garten wachsen."""
     views = [projects.view(p) for p in pomo.projects(use=None)]
-    context["log_projects"] = [v for v in views if v["use_timer"] or v["use_journal"]]
+    context["log_projects"] = views
     by_id = {v["id"]: v for v in views}
     recent = []
     for bucket in journal.timeline(3)["days"]:
@@ -369,7 +383,8 @@ def _kid_log_page(context):
                 continue
             recent.append({
                 "day": stats.day_label(bucket["day"]),
-                "label": item.get("label") or "Ohne Projekt",
+                "label": (by_id[item["project_id"]]["label"] if item.get("project_id") in by_id
+                          else item.get("label") or "Ohne Mission"),
                 "minutes": item.get("minutes"),
                 "view": by_id.get(item.get("project_id")),
                 "tomato": item["type"] == "pomodoro",
@@ -420,8 +435,8 @@ def projects_page():
     die der Timer nicht kennt -- deshalb waehlt die Seite selbst aus."""
     context = _page_context()
     context["active"] = "projects"
-    shown = request.args.get("filter")
-    shown = shown if shown in CATEGORY_FILTERS else "all"
+    # Keine Reiter mehr: Die Projektseite zeigt wie jede Auswahl alle.
+    shown = "all"
     rows = pomo.projects(use=CATEGORY_FILTERS[shown])
     categories = [projects.view(p) for p in rows]
 
@@ -438,8 +453,12 @@ def projects_page():
         context["project"] = None
 
     plants = None
+    targets = biotop.targets()
+    shown_labels = {c["id"]: c["label"] for c in categories}
+    for t in targets:
+        t["label"] = shown_labels.get(t["id"], t["label"])
     if context["project"]:
-        target = next((t for t in biotop.targets() if t["id"] == context["project"]["id"]), None)
+        target = next((t for t in targets if t["id"] == context["project"]["id"]), None)
         plants = target["plants"] if target else None
     everything = pomo.projects(use=None)
     context.update({
@@ -449,6 +468,7 @@ def projects_page():
                           "timer": sum(1 for p in everything if p["use_timer"]),
                           "journal": sum(1 for p in everything if p["use_journal"])},
         "plants": plants,
+        "plant_targets": targets,
         "collisions": projects.collide(),
     })
     return render_template("pomodoro_projects.html", **context)
@@ -496,6 +516,9 @@ def api_state():
 @bp.route("/api/pomodoro/start", methods=["POST"])
 def api_start():
     data = request.get_json(silent=True) or {}
+    if data.get("project_id"):
+        # Wer mit einem Projekt startet, hat es gewaehlt -- auch von unterwegs.
+        pomo.save_settings({"last_project": data["project_id"]})
     return jsonify(pomo.start(
         kind=data.get("kind", "work"),
         project_id=data.get("project_id"),
@@ -588,6 +611,9 @@ def api_project_update(project_id):
               if k in ("label", "color", "archived", "is_default", "display_font",
                        "hue_shift", "chroma_scale", "palette_locked", "stats_color",
                        "icon", "icon_color", "icon_bg")}
+    # Der Anzeigename "Ohne Mission" (Kindermodus) ist kein neuer Name.
+    if fields.get("label") == projects.display_label(row) and fields["label"] != row["label"]:
+        fields.pop("label")
     # Symbolfarben: #rrggbb oder leer (= aus der Projektpalette).
     for key in ("icon_color", "icon_bg"):
         if key in fields:

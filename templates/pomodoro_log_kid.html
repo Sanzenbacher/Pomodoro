@@ -3,8 +3,7 @@
 
 {#
   Kindermodus: Zeit eintragen ohne Uhr. Drei Schritte zum Antippen, dann ein
-  grosser Knopf. Uhr-Projekte werden als Tomate nachgetragen, reine
-  Journal-Projekte als Aktivitaet -- beides laesst den Garten wachsen.
+  grosser Knopf. Jeder Eintrag zaehlt als Tomate und laesst die Welt wachsen.
 #}
 {% block content %}
 <div class="wrap kid-log">
@@ -15,20 +14,20 @@
       <div class="cg page-title">Was hast du <em>gemacht?</em></div>
     </div>
   </div>
-  <div class="kid-log-intro">Ohne Uhr gemacht? Trag es hier ein – dein Garten wächst trotzdem! 🌱</div>
+  <div class="kid-log-intro">Ohne Uhr gemacht? Trag es hier ein – deine Welt wächst trotzdem! 🌍</div>
 
   <div class="card kid-log-card">
     <div class="kid-log-step"><span class="kid-log-num">1</span> Was hast du gemacht?</div>
     <div class="kid-log-projects" id="log-projects">
       {% for p in log_projects %}
-        <button type="button" class="kid-log-project" data-id="{{ p.id }}" data-timer="{{ 1 if p.use_timer else 0 }}">
+        <button type="button" class="kid-log-project" data-id="{{ p.id }}" data-timer="1">
           {{ project_icon(p, 56) }}
           <span>{{ p.label }}</span>
         </button>
       {% endfor %}
       <a class="kid-log-project add" href="/pomodoro/projects">
         <span class="kid-log-plus">+</span>
-        <span>Neues Projekt</span>
+        <span>Neue Mission</span>
       </a>
     </div>
 
@@ -46,7 +45,7 @@
     </div>
 
     <div class="kid-log-go">
-      <div class="kid-log-summary" id="log-summary">Tipp oben ein Projekt an.</div>
+      <div class="kid-log-summary" id="log-summary">Tipp oben eine Mission an.</div>
       <button type="button" class="btn primary" id="log-save" disabled>Eintragen ✓</button>
     </div>
   </div>

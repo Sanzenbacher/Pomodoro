@@ -165,7 +165,7 @@
 
   <!-- Hintergrund: das Biotop des Monats hinter jeder Seite (KONZEPT.md, Abschnitt 13). -->
   <div class="card" style="margin-top: 16px;">
-    <h3>{{ 'Dein Garten im Hintergrund' if kid else 'HINTERGRUND · BIOTOP' }}</h3>
+    <h3>{{ 'Deine Welt im Hintergrund' if kid else 'HINTERGRUND · BIOTOP' }}</h3>
     <div class="note" style="margin-top: 6px;" {{ 'hidden' if kid }}>
       Hinter jeder Seite wächst der <a href="/pomodoro/biotop" style="color: var(--pomo-a2);">Garten oder Wald</a>
       des Monats. Die Änderungen siehst du sofort hier im Hintergrund.
@@ -208,7 +208,7 @@
     <div style="margin-top: 18px;">
       {% if kid %}
       <label class="switch"><input type="checkbox" id="bio-anim" {{ 'checked' if settings.biotop_anim }}> Tiere und Pflanzen bewegen sich</label>
-      <span class="note" style="margin-left: 12px;">Aus: Der Garten steht still.</span>
+      <span class="note" style="margin-left: 12px;">Aus: Deine Welt steht still.</span>
       {% else %}
       <label class="switch"><input type="checkbox" id="bio-anim" {{ 'checked' if settings.biotop_anim }}> ANIMATIONEN</label>
       <span class="note" style="margin-left: 12px;">Aus: Das Biotop bleibt ein ruhiges Standbild.</span>

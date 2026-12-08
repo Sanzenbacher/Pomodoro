@@ -161,7 +161,8 @@ var Pomo = (function () {
         label.textContent = state.state === 'paused' ? (KID ? 'Angehalten' : 'PAUSIERT')
                                                      : KIND_LABEL[state.session.kind];
         var share = planned ? left / planned : 0;
-        ring.setAttribute('stroke-dashoffset', (65.97 * (1 - share)).toFixed(2));
+        // Restzeit im Uhrzeigersinn ablaufend (wie die Uhr-Seite).
+        ring.setAttribute('stroke-dashoffset', (-65.97 * (1 - share)).toFixed(2));
         ring.setAttribute('stroke', state.state === 'paused'
             ? 'var(--pomo-muted)' : 'var(--pomo-a1)');
         ring.setAttribute('opacity', '1');

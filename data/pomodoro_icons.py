@@ -14,8 +14,10 @@ Farben im SVG:
     --i4  dritter Akzent (palette.a3)
 """
 
+import itertools
 import re
 from html import escape
+from urllib.parse import quote
 
 from markupsafe import Markup
 
@@ -328,11 +330,19 @@ def guess(label):
     return None
 
 
+#: Eigenes Projektbild als Symbol (Wahl "picture"). Ohne Bild: wie Auto.
+PICTURE = "picture"
+MEDIA = "/pomodoro/media/"
+_clip_ids = itertools.count(1)
+
+
 def resolve(project_row):
     """Gewaehltes Icon, sonst geraten, sonst None (= Monogramm)."""
     chosen = (project_row or {}).get("icon")
     if chosen in ICONS:
         return chosen
+    if chosen == PICTURE and (project_row or {}).get("image_path"):
+        return PICTURE
     if chosen == "letter":
         return None
     return guess((project_row or {}).get("label"))
@@ -370,13 +380,20 @@ def icon_palette(pal, icon_color=None, icon_bg=None):
     return out
 
 
-def svg(key, label="", palette=None, size=48, cls="picon"):
-    """Fertige Kachel als SVG-Markup."""
+def svg(key, label="", palette=None, size=48, cls="picon", image=None):
+    """Fertige Kachel als SVG-Markup. key "picture" mit image (Dateiname
+    der Miniatur): das Projektbild, mittig quadratisch zugeschnitten."""
     pal = palette or {}
     style = "--ib:%s;--i1:%s;--i2:%s;--i3:%s;--i4:%s" % (
         pal.get("bg", "#151020"), pal.get("a1", "#ff9679"), pal.get("a2", "#f7c35a"),
         pal.get("ink", "#f4ece4"), pal.get("a3", "#c58cff"))
-    body = ICONS[key][1] if key in ICONS else _monogram(label)
+    if key == PICTURE and image:
+        clip = "pic%d" % next(_clip_ids)
+        body = (f'<clipPath id="{clip}"><rect width="48" height="48" rx="9"/></clipPath>'
+                f'<image href="{MEDIA}{escape(quote(image))}" width="48" height="48" '
+                f'preserveAspectRatio="xMidYMid slice" clip-path="url(#{clip})"/>')
+    else:
+        body = ICONS[key][1] if key in ICONS else _monogram(label)
     return Markup(
         f'<svg class="{cls}" width="{size}" height="{size}" viewBox="0 0 48 48" '
         f'style="{style}" role="img" aria-label="{escape(label or "")}">'
@@ -388,4 +405,5 @@ def for_project(view, size=48, cls="picon"):
     if not view:
         return svg("tomato", "", None, size, cls)
     return svg(view.get("icon"), view.get("label"),
-               view.get("icon_palette") or view.get("palette"), size, cls)
+               view.get("icon_palette") or view.get("palette"), size, cls,
+               image=view.get("thumb"))

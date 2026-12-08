@@ -203,13 +203,23 @@ def font_of(project_row, pal=None):
     return palette.font_suggestion(pal or resolve(project_row or {}))
 
 
+def display_label(project_row):
+    """Name fuer die Anzeige. Im Kindermodus heissen Projekte Missionen --
+    das unbenannte Standardprojekt dann "Ohne Mission"."""
+    label = project_row["label"]
+    if (project_row.get("is_default") and label == "Ohne Projekt"
+            and pomo.setting("kid_mode") == 1):
+        return "Ohne Mission"
+    return label
+
+
 def view(project_row):
     """Alles, was eine Seite ueber ein Projekt wissen muss."""
     pal = resolve(project_row)
     files = image_files(project_row["id"]) if project_row else {}
     return {
         "id": project_row["id"],
-        "label": project_row["label"],
+        "label": display_label(project_row),
         "color": project_row["color"],
         "stats_color": project_row.get("stats_color"),
         "stats_color_auto": stats_colors().get(project_row["id"]),

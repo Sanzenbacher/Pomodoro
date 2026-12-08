@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Biotop{% endblock %}
+{% block title %}{{ 'Meine Welt' if settings.kid_mode == 1 else 'Biotop' }}{% endblock %}
 
 {% block content %}
 <div class="wrap biotop-page">
@@ -70,7 +70,7 @@
   <div class="grid k4" style="margin-top: 18px;">
     <div class="card"><h3>PFLANZEN</h3><div class="cg big" id="bio-k-plants">0</div><div class="note" id="bio-k-plants-n"></div></div>
     <div class="card"><h3>TIERE</h3><div class="cg big" id="bio-k-animals">0</div><div class="note" id="bio-k-animals-n"></div></div>
-    <div class="card"><h3>PFLANZENSORTEN</h3><div class="cg big" id="bio-k-kinds">0</div><div class="note">eine je Projekt oder Aktivität</div></div>
+    <div class="card"><h3>PFLANZENSORTEN</h3><div class="cg big" id="bio-k-kinds">0</div><div class="note">eine je Projekt</div></div>
     <div class="card"><h3>TIERARTEN</h3><div class="cg big" id="bio-k-species">0 / 7</div><div class="note">kommen, wenn genug wächst</div></div>
   </div>
 
@@ -85,15 +85,6 @@
   </div>
   <div class="bio-gallery" id="bio-gallery"></div>
 
-  <div class="page-head" style="margin-top: 38px;" id="zuordnung">
-    <div><div class="eyebrow">PFLANZEN ZUORDNEN</div><div class="cg" style="font-size: 30px; font-weight: 300;">Was wächst wofür?</div></div>
-  </div>
-  <div class="note" style="margin-top: 8px; max-width: 820px;">
-    Jedes Projekt und jede Art von Aktivität hat eine Pflanze im Garten und eine im Wald.
-    Neue bekommen von selbst eine freie. Eine Änderung gilt ab jetzt: Was schon gewachsen ist,
-    bleibt, im laufenden Monat wie in der Galerie.
-  </div>
-  <div class="card" style="margin-top: 14px;" id="bio-map"></div>
 </div>
 
 <script type="application/json" id="bio-data">{{ {'gallery': gallery, 'targets': targets} | tojson }}</script>

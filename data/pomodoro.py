@@ -105,6 +105,10 @@ SETTING_SPEC = {
     # Kindermodus: hell, verspielt, wenige Zahlen, einfache Worte. Je Profil,
     # damit ein Kinderprofil neben dem eigenen stehen kann.
     "kid_mode": {"default": 0, "min": 0, "max": 1},
+    # Zuletzt auf der Uhr gewaehltes Projekt (0 = keins). Je Profil auf dem
+    # Server statt als Cookie: Ein Cookie gilt fuer den ganzen Browser und
+    # wurde bei jedem Profilwechsel geloescht (Testbefund 1, 2026-11-16).
+    "last_project": {"default": 0, "min": 0, "max": 2 ** 31 - 1},
 }
 
 #: Je Profil: {(konto, profil): {key: value}}.
@@ -641,10 +645,9 @@ def delete_preset(preset_id):
 # ---------------------------------------------------------------- Projekte
 
 
-def projects(include_archived=False, use: str | None = "timer"):
-    """use: "timer", "journal" oder None fuer alle Kategorien. Vorgabe ist
-    der Timer, solange die Oberflaeche nur Projekte kennt (Schritt 1 in
-    KONZEPT-PROJEKTE-AKTIVITAETEN.md)."""
+def projects(include_archived=False, use: str | None = None):
+    """use: "timer", "journal" oder None fuer alle Kategorien. Vorgabe: alle
+    -- jede Auswahl in der App zeigt dieselbe Liste (Wunsch 2026-12-07)."""
     conn = get_db()
     try:
         where = []

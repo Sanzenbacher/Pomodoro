@@ -89,8 +89,10 @@
 
     function setArc(share) {
         // Der Bogen zeigt die RESTZEIT: voll am Anfang, leer am Ende.
-        arc.setAttribute('stroke-dashoffset', (CIRCUMFERENCE * (1 - share)).toFixed(1));
-        var angle = -90 + 360 * share;
+        // Negativ: der Bogen beginnt bei der verstrichenen Zeit und endet um 12.
+        arc.setAttribute('stroke-dashoffset', (-CIRCUMFERENCE * (1 - share)).toFixed(1));
+        // Der Knopf sitzt am wandernden Anfang, im Uhrzeigersinn auf 12 Uhr zu.
+        var angle = -90 + 360 * (1 - share);
         var rad = angle * Math.PI / 180;
         knob.setAttribute('cx', (170 + Math.cos(rad) * RADIUS).toFixed(1));
         knob.setAttribute('cy', (170 + Math.sin(rad) * RADIUS).toFixed(1));
@@ -316,9 +318,17 @@
 
     // Projektwechsel laedt neu -- die Farben kommen serverseitig in die Seite,
     // damit beim naechsten Seitenwechsel nichts aufblitzt.
+    // Laeuft gerade eine Runde, wechselt sie mit: Sonst zeigte die Seite nach
+    // dem Neuladen wieder das Projekt der laufenden Runde (Testbefund 1).
     projectSelect.addEventListener('change', function () {
-        document.cookie = 'pomo_project=' + projectSelect.value + ';path=/;max-age=31536000';
-        window.location.href = '/pomodoro?project=' + projectSelect.value;
+        var id = projectSelect.value;
+        var go = function () { window.location.href = '/pomodoro?project=' + id; };
+        var session = Pomo.state && Pomo.state.state !== 'idle' && Pomo.state.session;
+        if (session && session.id) {
+            Pomo.api('/api/pomodoro/sessions/' + session.id, { project_id: Number(id) }).then(go, go);
+        } else {
+            go();
+        }
     });
 
     // Kindermodus: eigener, sichtbarer Knopf; dasselbe wie NEU.
@@ -329,12 +339,11 @@
     }
     if (newProject) {
         newProject.addEventListener('click', function () {
-            var label = window.prompt('Wie heißt das Projekt?');
+            var label = window.prompt(KID ? 'Wie heißt deine Mission?' : 'Wie heißt das Projekt?');
             if (!label) { return; }
             Pomo.api('/api/pomodoro/projects', { label: label }).then(function (result) {
                 if (result.ok && KID) {
                     // Gleich auswaehlen und auf der Uhr bleiben.
-                    document.cookie = 'pomo_project=' + result.project.id + ';path=/;max-age=31536000';
                     window.location.href = '/pomodoro?project=' + result.project.id;
                 } else if (result.ok) {
                     window.location.href = '/pomodoro/projects?project=' + result.project.id;

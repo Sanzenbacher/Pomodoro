@@ -88,6 +88,20 @@ def _setup_hosted(app):
                     pomodoro.init_db()
 
 
+def _open_browser(url):
+    """Genau ein Tab. Unter Linux ueber xdg-open (den Standardbrowser des
+    Desktops), wie start-linux.sh: Pythons webbrowser startet Opera, das sich
+    mit einem Fehlercode verabschiedet, wenn es schon laeuft -- webbrowser
+    haelt das fuer gescheitert und oeffnet die Adresse ein zweites Mal."""
+    import shutil
+    import subprocess
+    opener = shutil.which("xdg-open") if sys.platform.startswith("linux") else None
+    if opener:
+        subprocess.Popen([opener, url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        webbrowser.open(url)
+
+
 def _lan_address():
     """Die Adresse dieses Rechners im WLAN, ohne etwas zu senden: Ein UDP-
     Socket waehlt nur die Route, verbunden wird nichts."""
@@ -148,7 +162,7 @@ def main():
             return
 
     if "--no-browser" not in args:
-        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+        threading.Timer(1.0, lambda: _open_browser(url)).start()
 
     print("Pomodoro laeuft auf %s" % url)
     if local_host != host:

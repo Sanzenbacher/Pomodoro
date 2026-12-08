@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Projekte & Aktivitäten{% endblock %}
+{% block title %}{{ 'Missionen' if settings.kid_mode == 1 else 'Projekte & Aktivitäten' }}{% endblock %}
 
 {% block content %}
 {#- Kindermodus: nur Name, Farbe, Symbol, Bild und Pflanze. Was ausgeblendet
@@ -11,9 +11,9 @@
        (KONZEPT-PROJEKTE-AKTIVITAETEN.md). Der Umschalter filtert nur. -->
   <div class="proj-list" id="proj-list" data-filter="{{ filter }}">
     {% if kid %}
-    <div class="kid-list-head cg">Deine Projekte</div>
+    <div class="kid-list-head cg">Deine Missionen</div>
     {% endif %}
-    <div class="proj-filter" role="tablist" {{ 'hidden' if kid }}>
+    <div class="proj-filter" role="tablist" hidden>
       {% for key, name in [('all', 'Alle'), ('timer', 'Timer'), ('journal', 'Journal')] %}
         <a role="tab" class="{{ 'on' if filter == key }}" aria-selected="{{ 'true' if filter == key else 'false' }}"
            href="?filter={{ key }}{% if project %}&project={{ project.id }}{% endif %}">{{ name }} <span class="mono">{{ filter_counts[key] }}</span></a>
@@ -21,7 +21,7 @@
     </div>
     <div style="padding: 14px 22px 18px; display: flex; gap: 10px; align-items: center;">
       <input class="field" id="new-label" style="flex-grow: 1;"
-             placeholder="{{ 'Neues Projekt …' if kid else ('Neue Aktivität …' if filter == 'journal' else ('Neues Projekt …' if filter == 'timer' else 'Neues Projekt oder Aktivität …')) }}">
+             placeholder="{{ 'Neue Mission …' if kid else 'Neues Projekt …' }}">
       <button class="btn small primary" id="new-go">{{ '+ Neu' if kid else 'ANLEGEN' }}</button>
     </div>
     {% for p in categories %}
@@ -30,16 +30,12 @@
         <div style="flex-grow: 1; min-width: 0;">
           <div class="nm">{{ p.label }}</div>
           {% if kid %}
-          <div class="kid-count">{{ p.sessions }} 🍅{% if not p.use_timer %} · <span class="kid-off">nicht in der Uhr</span>{% endif %}</div>
+          <div class="kid-count">{{ p.sessions }} 🍅</div>
           {% else %}
           <div class="pal-strip" style="width: 132px; height: 4px;">
             {% for role in ['bg', 'a4', 'a1', 'a2', 'a3'] %}
               <div style="background: {{ p.palette[role] }}"></div>
             {% endfor %}
-          </div>
-          <div class="use-tags">
-            {% if p.use_timer %}<span class="use-tag">TIMER</span>{% endif %}
-            {% if p.use_journal %}<span class="use-tag journal">JOURNAL</span>{% endif %}
           </div>
           {% endif %}
         </div>
@@ -65,7 +61,7 @@
   <div class="proj-detail" id="detail" data-id="{{ project.id if project }}"
        data-default="{{ 1 if project and project.is_default else 0 }}">
     {% if not project %}
-      <div class="hand" style="font-size: 22px;">{{ 'Wähl links ein Projekt aus oder leg ein neues an.' if kid else 'Noch nichts ausgewählt.' }}</div>
+      <div class="hand" style="font-size: 22px;">{{ 'Wähl links eine Mission aus oder leg eine neue an.' if kid else 'Noch nichts ausgewählt.' }}</div>
     {% else %}
 
     {% if kid %}
@@ -84,7 +80,9 @@
     <div class="card proj-use">
       {#- Kindermodus: nur der Schalter fuer die Uhr. Ohne ihn taucht eine
           reine Journal-Kategorie dort nie auf, und das Journal ist ausgeblendet. #}
-      <div>
+      {#- Die Schalter Timer/Journal sind abgeschafft: Jede Auswahl zeigt alle
+          Projekte. Im DOM bleiben sie, versteckt, fuer pomodoro_projects.js. #}
+      <div hidden>
         <div class="label">{{ 'In der Uhr' if kid else 'VERWENDUNG' }}</div>
         <div class="use-switches" style="margin-top: 10px;">
           <label class="use-switch">
@@ -109,7 +107,7 @@
       </div>
       {% if plants %}
         <div>
-          <div class="label">{{ 'Was wächst dafür in deinem Garten?' if kid else 'IM BIOTOP' }}</div>
+          <div class="label">{{ 'Was wächst dafür in deiner Welt?' if kid else 'IM BIOTOP' }}</div>
           <div class="proj-plants" id="proj-plants" style="margin-top: 10px;"
                data-garten="{{ plants.garten }}" data-wald="{{ plants.wald }}"></div>
           <div class="note" style="font-size: 10.5px; margin-top: 8px;">
@@ -128,6 +126,11 @@
           <button type="button" class="icon-pick {{ 'on' if not project.icon_set }}" data-icon="" title="Automatisch aus dem Namen">
             <span class="auto">AUTO</span>
           </button>
+          {% if project.has_image %}
+          <button type="button" class="icon-pick {{ 'on' if project.icon_set == 'picture' }}" data-icon="picture" title="{{ 'Mein Bild' if kid else 'Projektbild' }}">
+            {{ icon_svg('picture', project.label, project.icon_palette, 34, image=project.thumb) }}
+          </button>
+          {% endif %}
           <button type="button" class="icon-pick {{ 'on' if project.icon_set == 'letter' }}" data-icon="letter" title="Monogramm">
             {{ icon_svg(None, project.label, project.icon_palette, 34) }}
           </button>
@@ -275,10 +278,10 @@
           <button class="btn small" id="lock" {{ 'hidden' if kid }}>{{ 'WIEDER AUTOMATISCH' if project.palette_locked else 'FARBEN FESTHALTEN' }}</button>
           {% if kid %}
           <button class="btn small danger" id="rm-image" {{ 'hidden' if not project.has_image }}>Bild wegnehmen</button>
-          <button class="btn small danger" id="rm-project">Projekt löschen</button>
+          <button class="btn small danger" id="rm-project">Mission löschen</button>
           {% else %}
           <button class="btn small danger" id="rm-image" {{ 'disabled' if not project.has_image }}>BILD ENTFERNEN</button>
-          <button class="btn small danger" id="rm-project">{{ 'AKTIVITÄT' if not project.use_timer else 'PROJEKT' }} LÖSCHEN</button>
+          <button class="btn small danger" id="rm-project">PROJEKT LÖSCHEN</button>
           {% endif %}
         </div>
       </div>
@@ -299,9 +302,28 @@
     {% endif %}
   </div>
 </div>
+
+{#- Was waechst wofuer? Frueher auf der Biotop-Seite, jetzt hier, wo die
+    Projekte eingerichtet werden. #}
+<div class="wrap plant-map" id="zuordnung">
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">{{ 'Pflanzen einordnen' if kid else 'PFLANZEN ZUORDNEN' }}</div>
+      <div class="cg page-title" style="font-size: 30px;">Was wächst wofür?</div>
+    </div>
+  </div>
+  <div class="note" style="margin-top: 8px; max-width: 820px;">
+    {% if kid %}Jede Mission hat eine eigene Pflanze in deiner Welt. Tipp auf eine Pflanze, um eine andere auszusuchen.
+    {% else %}Jedes Projekt hat eine Pflanze im Garten und eine im Wald. Neue bekommen von selbst eine freie.
+    Eine Änderung gilt ab jetzt: Was schon gewachsen ist, bleibt, im laufenden Monat wie in der Galerie.{% endif %}
+  </div>
+  <div class="card" style="margin-top: 14px;" id="bio-map"></div>
+</div>
+<script type="application/json" id="plant-map-data">{{ plant_targets | tojson }}</script>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/pomodoro_palette.js') }}"></script>
 <script src="{{ url_for('static', filename='js/pomodoro_projects.js') }}"></script>
+<script src="{{ url_for('static', filename='js/pomodoro_plant_map.js') }}"></script>
 {% endblock %}

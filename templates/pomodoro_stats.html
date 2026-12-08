@@ -42,6 +42,14 @@
     </select>
   </div>
 
+  {% if journal_note %}
+  <div class="note stats-journal-note">
+    Dazu im Journal: {{ journal_note.count }} {{ 'Eintrag' if journal_note.count == 1 else 'Einträge' }}{% if journal_note.minutes %} · {{ journal_note.minutes }} Minuten{% endif %}.
+    Journal-Zeit zählt nicht als Fokuszeit und steht deshalb nicht in den Zahlen unten.
+    <a class="textbtn" href="/pomodoro/journal">IM JOURNAL ANSEHEN</a>
+  </div>
+  {% endif %}
+
   <!-- Kennzahlen -->
   <div class="grid k6">
     {{ kpi(summary.pomodoros_today ~ ' / ' ~ summary.goal, 'POMODOROS HEUTE',

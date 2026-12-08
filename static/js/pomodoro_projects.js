@@ -281,7 +281,7 @@
     });
 
     document.getElementById('rm-project').addEventListener('click', function () {
-        if (kid && !window.confirm('Willst du dieses Projekt wirklich löschen?')) { return; }
+        if (kid && !window.confirm('Willst du diese Mission wirklich löschen?')) { return; }
         Pomo.api('/api/pomodoro/projects/' + projectId, null, 'DELETE')
             .then(function (result) {
                 if (!result.ok) {

@@ -2,7 +2,9 @@
  *
  * Projekt, Dauer und Tag antippen, dann "Eintragen". Ein Uhr-Projekt wird
  * als fertige Arbeitsphase nachgetragen (zaehlt als Tomate), ein reines
- * Journal-Projekt als Aktivitaet. Beides bringt eine Pflanze in den Garten.
+ * Journal-Projekt als Aktivitaet. Beides bringt eine Pflanze in die Welt.
+ * Seit 2026-12-07 zeigt die Seite alle Projekte mit data-timer="1": Jeder
+ * Eintrag zaehlt als Tomate.
  */
 (function () {
     'use strict';
@@ -18,7 +20,7 @@
 
     function render() {
         saveBtn.disabled = !(project && minutes);
-        if (!project) { summary.textContent = 'Tipp oben ein Projekt an.'; return; }
+        if (!project) { summary.textContent = 'Tipp oben eine Mission an.'; return; }
         if (!minutes) { summary.textContent = 'Wie lange hast du das gemacht?'; return; }
         summary.textContent = project.label + ' · ' + minutes + ' Minuten · ' + (daysAgo ? 'gestern' : 'heute');
     }
@@ -67,8 +69,7 @@
                 saveBtn.disabled = false;
                 return;
             }
-            Pomo.toast(timer ? 'Super! Eine Tomate mehr 🍅 und eine neue Pflanze 🌱'
-                             : 'Super! Dein Garten bekommt eine neue Pflanze 🌱');
+            Pomo.toast('Super! Eine Tomate mehr 🍅 und eine neue Pflanze in deiner Welt 🌱');
             setTimeout(function () { window.location.reload(); }, 1400);
         });
     });

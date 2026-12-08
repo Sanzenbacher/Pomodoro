@@ -70,7 +70,7 @@
         <div class="grow">
           <div class="label">PROJEKT</div>
           <select class="field" id="work-project">
-            {% for p in projects %}<option value="{{ p.id }}">{{ p.label }}</option>{% endfor %}
+            {% for p in work_projects %}<option value="{{ p.id }}" {{ 'selected' if project and p.id == project.id }}>{{ p.label }}</option>{% endfor %}
           </select>
         </div>
         <div class="journal-minutes">

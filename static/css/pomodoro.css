@@ -1184,3 +1184,18 @@ input[type=range]::-webkit-slider-thumb {
   .kid .ring-time { font-size: 68px; }
   .kid .controls { margin-top: 16px; }
 }
+.stats-journal-note { margin: 14px 0 4px; padding: 10px 14px; border: 1px dashed var(--pomo-line); border-radius: 8px; }
+
+/* Kindermodus: Projektbild als Streifen oben auf der Uhr. */
+.kid-banner {
+  align-self: stretch; height: 110px; margin: -12px -16px 14px; border-radius: 20px;
+  background-size: cover; background-position: center; border: 3px solid var(--kid-outline);
+}
+@media (max-width: 600px) { .kid-banner { height: 80px; margin: -6px -4px 12px; } }
+@media (min-width: 761px) and (max-height: 900px) and (orientation: landscape) { .kid-banner { height: 70px; margin-bottom: 8px; } }
+
+/* Projektseite: "Was waechst wofuer?" folgt direkt (Kindermodus ohne
+   Mindesthoehe, sonst laege die Tabelle einen Bildschirm tiefer). */
+.kid .proj-layout { min-height: 0; padding-bottom: 6px; }
+.plant-map { padding-top: 10px; }
+.kid .plant-map .page-title { font-size: 34px !important; }

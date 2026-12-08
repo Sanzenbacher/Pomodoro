@@ -170,14 +170,16 @@ def delete(entry_id):
 
 def activities():
     """Die im Journal waehlbaren Kategorien in fester Reihenfolge, mit Zahl
-    der Eintraege."""
+    der Eintraege. Waehlbar ist jede nicht archivierte Kategorie."""
     conn = pomo.get_db()
     try:
         return [dict(r) for r in conn.execute(
             "SELECT p.id, p.label, p.color, COUNT(j.id) AS entries"
             " FROM pomo_projects p LEFT JOIN pomo_journal j"
             " ON j.kind = 'activity' AND j.project_id = p.id"
-            " WHERE p.use_journal = 1 AND p.archived = 0 GROUP BY p.id ORDER BY p.id")]
+            # Alle Kategorien (Testbefund 2): die fuers Journal markierten
+            # zuerst, dahinter die Timer-Projekte.
+            " WHERE p.archived = 0 GROUP BY p.id ORDER BY p.use_journal DESC, p.id")]
     finally:
         conn.close()
 

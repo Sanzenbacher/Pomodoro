@@ -301,6 +301,31 @@ def('pilzgruppe', { theme: 'wald', name: 'Pilzgruppe', cat: 'pilz', draw(c, x, y
 
 /* ------------------------------------------------------------ Tiere */
 
+/* Wusstest du? Ein Fakt je Pflanze, wie bei den Tieren (LIFE[..].fact). */
+const PLANT_FACTS = {
+  sonnenblume: 'Junge Sonnenblumen drehen ihren Kopf jeden Tag mit der Sonne von Osten nach Westen.',
+  tulpe: 'Tulpen wachsen in der Vase weiter, manchmal noch ein paar Zentimeter.',
+  lavendel: 'Lavendel riecht so stark, dass man ihn in den Kleiderschrank legt. Motten mögen den Duft nicht.',
+  rose: 'Rosen haben eigentlich keine Dornen, sondern Stacheln. Die kann man leicht abbrechen.',
+  mohn: 'In einer einzigen Mohnkapsel stecken über tausend winzige Samen.',
+  farn: 'Farne haben keine Blüten und keine Samen. Sie vermehren sich mit winzigen Sporen unter ihren Blättern.',
+  kohl: 'Brokkoli, Blumenkohl und Rosenkohl stammen alle vom selben wilden Kohl ab.',
+  beerenstrauch: 'Johannisbeeren heißen so, weil sie um den Johannistag im Juni reif werden.',
+  kuerbis: 'Der schwerste Kürbis der Welt wog über 1.000 Kilo, so viel wie ein kleines Auto.',
+  fliegenpilz: 'Der Fliegenpilz ist hübsch, aber giftig. Nur anschauen, nie essen!',
+  eiche: 'Eine Eiche kann über 1.000 Jahre alt werden.',
+  birke: 'Die weiße Rinde schützt die Birke vor der Sonne, fast wie Sonnencreme.',
+  ahorn: 'Ahornsamen haben Flügel und drehen sich beim Fallen wie kleine Hubschrauber.',
+  tanne: 'Tannenzapfen stehen aufrecht auf den Zweigen. Sie fallen nie als Ganzes herunter, nur ihre Schuppen.',
+  kiefer: 'Bei der Waldkiefer wachsen die Nadeln immer zu zweit aus einem Punkt.',
+  wfarn: 'Farne gab es schon, bevor die ersten Dinosaurier lebten.',
+  glockenblume: 'Die Glocken hängen nach unten. So bleibt der Blütenstaub bei Regen trocken.',
+  fingerhut: 'Der Fingerhut ist sehr giftig. Aus ihm hat man aber auch eine Medizin fürs Herz gemacht.',
+  heidelbeere: 'Wilde Heidelbeeren sind innen blau und färben Zunge und Finger.',
+  pilzgruppe: 'Der eigentliche Pilz lebt unsichtbar im Boden. Was wir sehen, ist nur seine Frucht.'
+};
+Object.keys(PLANT_FACTS).forEach(id => { if (PLANTS[id]) PLANTS[id].fact = PLANT_FACTS[id]; });
+
 const AD = {
 biene(c, x, y, s, a, t) {
   c.save(); c.translate(x, y); c.scale(a.dir, 1);
@@ -452,6 +477,8 @@ fuchs(c, x, y, s, a, t) {
  * (kleiner als ausgewachsen), ausgewachsen. days: wie lange die Stufe dauert. */
 const STAGES = [{ id: 'ei', name: 'Ei', days: 2 }, { id: 'baby', name: 'Baby', days: 3 }, { id: 'jung', name: 'Jungtier', days: 4 }, { id: 'adult', name: 'ausgewachsen' }];
 const YOUNG = .7;
+// Schweben immer in der Luft (statt nur unterwegs zu fliegen).
+const HOVER = { biene: true, schmetterling: true };
 function stageOf(age) {
   let acc = 0;
   for (let i = 0; i < 3; i++) { acc += STAGES[i].days; if (age < acc) return i; }
@@ -523,13 +550,13 @@ const LIFE = {
     ['Jungtier', 'Das junge Eichhörnchen klettert und springt schon wie die Großen.', 'Gewachsen'],
     ['Eichhörnchen', 'Ein großes Eichhörnchen mit buschigem Schwanz.', 'Ausgewachsen']),
     fact: 'Eichhörnchen verstecken im Herbst Nüsse. Was sie nicht wiederfinden, wächst zu neuen Bäumen.' },
-  specht: { group: 'vogel', stages: st4(
+  specht: { group: 'vogel', still: [0, 1], stages: st4(
     ['Ei', 'Die Eier liegen in einer Höhle, die die Eltern in den Baum gehackt haben.'],
     ['Küken', 'Die Küken rufen laut in der Baumhöhle, wenn sie Hunger haben.', 'Geschlüpft'],
     ['Jungspecht', 'Der junge Specht verlässt die Höhle und lernt fliegen.', 'Flügge'],
     ['Specht', 'Ein großer Buntspecht mit roter Kappe.', 'Ausgewachsen']),
     fact: 'Ein Specht kann bis zu 20 Mal in der Sekunde gegen den Baum klopfen.' },
-  eule: { group: 'vogel', stages: st4(
+  eule: { group: 'vogel', still: [0, 1], stages: st4(
     ['Ei', 'Die Eule brütet ihre runden, weißen Eier in einem alten Nest hoch im Baum.'],
     ['Küken', 'Das Eulenküken ist weiß und flauschig wie ein Wattebausch.', 'Geschlüpft'],
     ['Ästling', 'Der Ästling klettert schon auf die Äste, bevor er richtig fliegen kann.', 'Flügge'],
@@ -981,9 +1008,36 @@ rotkehlchen: Object.assign((c, x, y, s, a, t) => {
   c.strokeStyle = '#5a3a20'; c.lineWidth = .8 * s; line(c, -s, -2 * s, -s, 0); line(c, s, -2 * s, s, 0);
   c.restore();
 }, { grown: true })};
+/* Fluegel fliegender Voegel (a.fl): zwei Schwingen hinter dem Koerper, die
+ * auf und ab schlagen. Sitzend oder am Boden zeichnet AD sie angelegt. */
+const WING = { specht: { col: '#1f1f1f', tip: '#f2f0ea', dx: -2.5, dy: 1, len: 1, hz: 15 }, eule: { col: '#7a5a3a', tip: '#c9ab82', dx: 0, dy: 2, len: 1.45, hz: 8 } };
+function wings(c, a, x, y, s, t) {
+  const w = WING[a.sp]; if (!w) return;
+  const f = Math.sin(t * w.hz + a.ph);
+  c.save(); c.translate(x + w.dx * s * a.dir, y - w.dy * s);
+  [-1, 1].forEach(side => {
+    c.save(); c.scale(side * w.len, w.len); c.rotate(-.3 - f * .7);
+    c.fillStyle = w.col; el(c, 5.6 * s, 0, 6.2 * s, 2.2 * s, 0);
+    c.fillStyle = w.tip; el(c, 9 * s, .5 * s, 2.6 * s, .8 * s, 0);
+    c.restore();
+  });
+  c.restore();
+}
+/* Winterschlaf: drei kleine z, die langsam aufsteigen. */
+function zzz(c, x, y, s, t, ph) {
+  c.save(); c.textAlign = 'center'; c.fillStyle = '#3c4a66';
+  for (let i = 0; i < 3; i++) {
+    const k = (t * .35 + ph + i / 3) % 1;
+    c.globalAlpha = Math.sin(k * Math.PI) * .85;
+    c.font = '700 ' + Math.max(7, Math.round((3.2 + k * 3) * s)) + 'px Jost, system-ui, sans-serif';
+    c.fillText('z', x + (2 + k * 6) * s, y - k * 11 * s);
+  }
+  c.restore();
+}
 /* Ein Tier in seiner Stufe zeichnen (a.stage, siehe STAGES und LIFE). */
 function drawAnimal(c, a, x, y, s, t, e, icon) {
   const st = a.stage == null ? 3 : a.stage, k = icon ? 1 : SMALL[a.sp] || 1;
+  if (a.fl && st >= 2 && !icon) wings(c, a, x, y, st === 2 ? s * YOUNG : s, t);
   if (st === 0) (NEWBORN[a.sp] || EGG[a.sp])(c, x, y, s * k, a, t, e);
   else if (st === 1) (STAGE1[a.sp] || BABY[a.sp])(c, x, y, s * k, a, t, e);
   // grown: ganze Gestalt wie erwachsen, also so gross wie ein Jungtier
@@ -1015,7 +1069,7 @@ garten: [
     return { n, p: k5 < 3 ? k5 / 3 : close, txt: k5 < 3 ? `${3 - k5} Sorten fehlen noch bis 5` : 'nächste Sorte mit 5+ bringt einen' };
   }}],
 wald: [
-  { uses: p => p.cat === 'laub', id: 'eichhoernchen', name: 'Eichhörnchen', every: 6, rule: 'je 6 Laubbäume', calc: k => per(k.cat.laub, 6) },
+  { uses: p => p.cat === 'laub', id: 'eichhoernchen', name: 'Eichhörnchen', rests: true, every: 6, rule: 'je 6 Laubbäume', calc: k => per(k.cat.laub, 6) },
   { uses: p => !!p.tree, id: 'specht', name: 'Specht', every: 10, rule: 'je 10 Bäume', fly: 26, calc: k => per(k.cat.laub + k.cat.nadel, 10) },
   { uses: p => p.cat === 'nadel', id: 'eule', name: 'Eule', every: 6, rule: 'je 6 Nadelbäume', fly: 44, calc: k => per(k.cat.nadel, 6) },
   { uses: p => p.cat === 'unterholz', id: 'reh', name: 'Reh', every: 6, rule: 'je 6 Pflanzen im Unterholz', calc: k => per(k.cat.unterholz, 6) },
@@ -1369,12 +1423,14 @@ class World {
   /* Tier oder Pflanze unter einem Punkt des Canvas (CSS-Pixel). Tiere
    * zuerst (draw merkt sich, wo sie zuletzt standen), sonst die vorderste
    * Pflanze. Tiere erkennt man an sp. */
-  hit(mx, my) {
+  /* Tiere zuerst; jedes hat mindestens 16 px Fangradius, slack kommt dazu
+   * (Finger auf dem iPad). Das naechste gewinnt. */
+  hit(mx, my, slack = 0) {
     let ani = null, dBest = Infinity;
     this.A.forEach(a => {
       if (a._hx == null) return;
       const d = Math.hypot(mx - a._hx, my - a._hy);
-      if (d < a._hr && d < dBest) { ani = a; dBest = d; }
+      if (d < Math.max(a._hr, 16) + slack && d < dBest) { ani = a; dBest = d; }
     });
     if (ani) return ani;
     const W = this.cv.clientWidth, H = this.cv.clientHeight, z = this.z(W, H), s = z * 1.5;
@@ -1562,7 +1618,8 @@ class World {
 
   target(sp) {
     const vis = this.visible(), R = Math.random;
-    const pick = f => { const p = vis.filter(e => f(PLANTS[e.plant])); if (!p.length) return null; const e = p[Math.floor(R() * p.length)]; return [e.x, e.y + 3]; };
+    // Dritter Wert: Ziel ist ein Baum, so hoch ist er gewachsen (Voegel sitzen darin).
+    const pick = f => { const p = vis.filter(e => f(PLANTS[e.plant])); if (!p.length) return null; const e = p[Math.floor(R() * p.length)]; return [e.x, e.y + 3, PLANTS[e.plant].tree ? this.growth(e).g : 0]; };
     const any = () => this.landPoint();
     const jit = (p, r) => p ? [p[0] + (R() - .5) * 2 * r * 1.2, p[1] + (R() - .5) * 2 * r] : any();
     switch (sp) {
@@ -1588,20 +1645,42 @@ class World {
       default: return any();
     }
   }
+  /* Trocken: kein Wasser (Wald: Fluesse, Seen; Garten: Teiche). */
+  dry(x, y) { return this.theme === 'wald' ? this.F.water(x, y) > 6 : !this.G || this.G.pondDist(x, y) > 4; }
+  /* Naechstes Ziel. Wer nicht fliegt (und kein Frosch ist), geht nur ueber
+   * Land: Ein Weg quer durch Fluss oder Teich wird verworfen. Findet sich
+   * keiner, bleibt das Tier, wo es ist. */
+  nextTarget(a) {
+    for (let i = 0; i < 10; i++) {
+      const p = this.target(a.sp), x = cl(p[0], 50, 950), y = cl(p[1], 50, 850);
+      if (a.air || a.sp === 'frosch') return [x, y, p[2] || 0];
+      let ok = this.dry(x, y);
+      const n = Math.ceil(Math.hypot(x - a.x, y - a.y) / 8);   // alle 8 Einheiten, schmale Baeche eingeschlossen
+      for (let j = 1; ok && j < n; j++) ok = this.dry(a.x + (x - a.x) * j / n, a.y + (y - a.y) * j / n);
+      if (ok) return [x, y, 0];
+    }
+    return [a.x, a.y, a.perch || 0];
+  }
   syncAnimals(t, label) {
     const info = this.animalInfo();
     const born = [];
     info.forEach(a => {
-      const want = a.sleeping ? 0 : a.n, cur = this.A.filter(x => x.sp === a.id);
+      // Wer Winterschlaf haelt, bleibt sichtbar, liegt aber still (a.sleep).
+      const want = a.n, cur = this.A.filter(x => x.sp === a.id);
       for (let j = cur.length; j < want; j++) {
-        const [x, y] = this.target(a.id), bc = [['#f08a3c', '#f7c35a'], ['#e65b8f', '#f4c0d1'], ['#5b9be6', '#b5d4f4']][j % 3];
+        // Neue Tiere am Boden nie ins Wasser setzen (Frosch darf ans Ufer).
+        let [x, y, perch] = this.target(a.id);
+        const flies = !a.sleeping && (ANIMALS[this.theme].find(z => z.id === a.id) || {}).fly;
+        for (let k = 0; k < 10 && !(flies || a.id === 'frosch' || this.dry(x, y)); k++) [x, y, perch] = this.target(a.id);
+        const bc = [['#f08a3c', '#f7c35a'], ['#e65b8f', '#f4c0d1'], ['#5b9be6', '#b5d4f4']][j % 3];
         const fly = (ANIMALS[this.theme].find(z => z.id === a.id) || {}).fly || 0;
         const n = { sp: a.id, name: a.name, fly, x: cl(x, 50, 950), y: cl(y, 50, 850), tx: x, ty: y, wait: Math.random() * 2, ph: Math.random() * 6, dir: 1,
-                    born: label ? t : -10, lt: label ? t : -10, col: bc[0], col2: bc[1], mv: false };
+                    born: label ? t : -10, lt: label ? t : -10, col: bc[0], col2: bc[1], mv: false, perch: perch || 0 };
         this.A.push(n);
         if (label) born.push(n);
       }
       if (cur.length > want) { const drop = cur.slice(want); this.A = this.A.filter(x => !drop.includes(x)); }
+      this.A.forEach(x => { if (x.sp === a.id) x.sleep = a.sleeping; });
     });
     this.stages(t, label);
     this.dirty = true;
@@ -1621,7 +1700,7 @@ class World {
         a.lt = t;
         a.ltxt = (lifeOf(a.sp).stages[st].say || 'Gewachsen') + ': ' + stageName(a.sp, a.name, st);
       }
-      a.stage = st; a.air = st >= flyFrom(a.sp) ? a.fly : 0;
+      a.stage = st; a.air = !a.sleep && st >= flyFrom(a.sp) ? a.fly : 0;
     });
   }
   /* Entwicklung eines Tiers: Stufe, Alter in Tagen, Tag der Ankunft und
@@ -1719,7 +1798,7 @@ class World {
       if (pinch) { if (!touches.size) pinch = null; drag = start = null; return; }
       const click = ev.type === 'pointerup' && start && Math.hypot(ev.clientX - start[0], ev.clientY - start[1]) < 4;
       drag = start = null;
-      const en = this.hit(...local(ev));
+      const en = this.hit(...local(ev), ev.pointerType === 'touch' ? 14 : 4);
       if (click) this.select(en === this.selected ? null : en);
       // Auf Touch gibt es kein Darueberfahren: Antippen oeffnet die Karte,
       // der kleine Hinweis bliebe sonst haengen.
@@ -1731,10 +1810,23 @@ class World {
   }
 
   update(dt) {
+    const winter = this.season === 'winter';
     this.A.forEach(a => {
+      // Flughoehe: Bienen und Schmetterlinge bleiben oben, Voegel fliegen nur
+      // unterwegs und landen dann im Baum (je nach Groesse) oder am Boden.
+      if (a.air) {
+        const want = HOVER[a.sp] || a.mv ? a.air + (HOVER[a.sp] ? 0 : 10) : a.air * (a.perch || 0);
+        a.alt = a.alt == null ? want : a.alt + (want - a.alt) * Math.min(1, dt * 3);
+      } else a.alt = 0;
+      // Schlafend, ausgewaehlt oder unter der Maus: steht still (leichter anzuklicken).
+      if (a.sleep || a === this.selected || a === this.hovered) { a.mv = false; return; }
       if (stillAt(a.sp, a.stage) || a.wait > 0) { a.wait -= dt; a.mv = false; return; }
       const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
-      if (d < 2) { const w = WAIT[a.sp]; a.wait = w[0] + Math.random() * (w[1] - w[0]); const [x, y] = this.target(a.sp); a.tx = cl(x, 50, 950); a.ty = cl(y, 50, 850); return; }
+      if (d < 2) {
+        const w = WAIT[a.sp], rest = winter && (ANIMALS[this.theme].find(z => z.id === a.sp) || {}).rests ? 4 : 1;
+        a.wait = (w[0] + Math.random() * (w[1] - w[0])) * rest;
+        [a.tx, a.ty, a.perch] = this.nextTarget(a); return;
+      }
       const v = a.stage === 1 ? Math.min(SPD[a.sp] * .5, 24) : a.stage === 2 ? SPD[a.sp] * .8 : SPD[a.sp];
       const st = Math.min(d, v * dt); a.x += dx / d * st; a.y += dy / d * st; a.mv = true;
       if (Math.abs(dx) > 1) a.dir = dx > 0 ? 1 : -1;
@@ -1794,19 +1886,30 @@ class World {
     // (now()) liegen: dann waere die Groesse negativ, und die Zeichnungen
     // ziehen feste Werte davon ab. So klein ist es ohnehin unsichtbar.
     const pop = a => cl((t - a.born) * 3, 0, 1);
+    // In der Luft: wer fliegt oder im Baum sitzt. Am Boden Gelandete werden
+    // mit den Pflanzen nach Tiefe sortiert.
+    const altOf = a => a.alt != null ? a.alt : HOVER[a.sp] ? a.air : a.air * (a.perch || 0);
+    const up = a => a.air && altOf(a) > 2;
     this.A.forEach(a => {
       const [px, py] = P(a.x, a.y), lift = this.elev(a.x, a.y) * z;
-      if (a.air) { if (a.mv || a.sp === 'biene' || a.sp === 'schmetterling') { c.fillStyle = 'rgba(30,40,15,.16)'; el(c, px, py - lift, 3 * as, 1.2 * as, 0); } return; }
+      a.fl = false;
+      if (up(a)) { if (a.mv || a.sp === 'biene' || a.sp === 'schmetterling') { c.fillStyle = 'rgba(30,40,15,.16)'; el(c, px, py - lift, 3 * as, 1.2 * as, 0); } return; }
       // Wo es steht, fuer hit() und den Auswahlring. Eier und Babys sind kleiner.
       const k = [.5, .65, .8, 1][a.stage == null ? 3 : a.stage];
       a._hx = px; a._hy = py - lift - 7 * as * k; a._hr = (a.sp === 'reh' || a.sp === 'wildschwein' || a.sp === 'fuchs' ? 15 : 10) * as * k + 5;
-      SP.push({ y: a.y, f: () => { if (pop(a) > .05) drawAnimal(c, a, px, py - lift, as * pop(a), t, e); } });
+      SP.push({ y: a.y, f: () => {
+        if (pop(a) <= .05) return;
+        // Schlafend: eingefroren (Fluegel stehen still), darueber z z z.
+        drawAnimal(c, a, px, py - lift, as * pop(a), a.sleep ? a.ph : t, e);
+        if (a.sleep) zzz(c, px, py - lift - 10 * as * k, as, t, a.ph);
+      } });
     });
     SP.sort((a, b) => a.y - b.y).forEach(o => o.f());
     this.A.forEach(a => {
-      if (!a.air) return;
-      const [px, py] = P(a.x, a.y), lift = this.elev(a.x, a.y) * z, bob = a.sp === 'biene' || a.sp === 'schmetterling';
-      const alt = bob ? a.air + Math.sin(t * 3 + a.ph) * 4 : a.mv ? a.air + 10 : a.air;
+      if (!up(a)) return;
+      const [px, py] = P(a.x, a.y), lift = this.elev(a.x, a.y) * z, bob = HOVER[a.sp];
+      const alt = bob ? a.air + Math.sin(t * 3 + a.ph) * 4 : altOf(a);
+      a.fl = !bob && a.mv;
       a._hx = px; a._hy = py - lift - alt * as; a._hr = 9 * as * (a.stage === 2 ? YOUNG : 1) + 5;
       if (pop(a) > .05) drawAnimal(c, a, px, py - lift - alt * as, as * pop(a), t, e);
     });
@@ -2082,6 +2185,6 @@ function drawAnimalIcon(cv, id, stage) {
   });
 }
 
-window.Biotop = { World, PLANTS, ANIMALS, SEASON, MONTHS, STAGES, LIFE, GROUP, seasonOf, drawPlantIcon, drawAnimalIcon,
+window.Biotop = { World, PLANTS, ANIMALS, SEASON, MONTHS, STAGES, LIFE, GROUP, seasonOf, drawPlantIcon, drawAnimalIcon, drawAnimal,
   plantsOf: th => Object.values(PLANTS).filter(p => p.theme === th) };
 })();
